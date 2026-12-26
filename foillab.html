@@ -1,0 +1,2094 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FoilLab — aerofoil analysis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #EEF2F4; --surface: #F8FAFB; --sunken: #E4EAEE;
+  --ink: #14212B; --ink-2: #485764; --ink-3: #75838F;
+  --rule: #CDD6DD; --rule-2: #DEE5EA;
+  --suction: #1F5FA8; --pressure: #C8432B; --stream: #8C99A4; --smoke: #14212B;
+  --airfoil: #14212B; --sep-fill: rgba(200, 67, 43, 0.16);
+  --accent: #1F5FA8; --accent-ink: #FFFFFF; --focus: #1F5FA8;
+  --series-1: #1F5FA8; --series-2: #C8432B; --series-3: #2E7D5B; --series-4: #7A4FB0; --series-5: #A86A00; --series-6: #0E7C86;
+  --font-ui: "Barlow", system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-num: "Barlow Condensed", "Barlow", "Arial Narrow", system-ui, sans-serif;
+  --font-code: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  color-scheme: light;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0E1820; --surface: #13212B; --sunken: #0A131A;
+    --ink: #E4ECF1; --ink-2: #A9B7C1; --ink-3: #7A8994;
+    --rule: #26363F; --rule-2: #1B2A34;
+    --suction: #6EA8F5; --pressure: #F07A5F; --stream: #4E6270; --smoke: #E4ECF1;
+    --airfoil: #D6E0E7; --sep-fill: rgba(240, 122, 95, 0.20);
+    --accent: #6EA8F5; --accent-ink: #0E1820; --focus: #6EA8F5;
+    --series-1: #6EA8F5; --series-2: #F07A5F; --series-3: #5BC296; --series-4: #B592EC; --series-5: #E0A94A; --series-6: #4CC3CE;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0E1820; --surface: #13212B; --sunken: #0A131A;
+  --ink: #E4ECF1; --ink-2: #A9B7C1; --ink-3: #7A8994;
+  --rule: #26363F; --rule-2: #1B2A34;
+  --suction: #6EA8F5; --pressure: #F07A5F; --stream: #4E6270; --smoke: #E4ECF1;
+  --airfoil: #D6E0E7; --sep-fill: rgba(240, 122, 95, 0.20);
+  --accent: #6EA8F5; --accent-ink: #0E1820; --focus: #6EA8F5;
+  --series-1: #6EA8F5; --series-2: #F07A5F; --series-3: #5BC296; --series-4: #B592EC; --series-5: #E0A94A; --series-6: #4CC3CE;
+  color-scheme: dark;
+}
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+*, *::before, *::after { box-sizing: inherit; }
+html, body { margin: 0; background: var(--paper); color: var(--ink); }
+body { font-family: var(--font-ui); font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ---------- Top bar ---------- */
+.bar { display: flex; align-items: center; gap: 18px; padding: 10px 20px; border-bottom: 1px solid var(--rule); background: var(--surface); flex-wrap: wrap; }
+.wordmark { font-family: var(--font-num); font-weight: 600; font-size: 24px; letter-spacing: 0.01em; margin: 0; line-height: 1; }
+.wordmark span { color: var(--ink-3); font-weight: 500; }
+.bar .name { font-family: var(--font-num); font-size: 20px; font-weight: 500; color: var(--ink-2); }
+.bar .spacer { flex: 1; }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; background: var(--paper); }
+.seg button { border: 0; background: transparent; padding: 6px 14px; cursor: pointer; color: var(--ink-2); font-weight: 500; }
+.seg button + button { border-left: 1px solid var(--rule); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.linkbtn { border: 0; background: none; color: var(--ink-2); cursor: pointer; padding: 6px 4px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rule); }
+.linkbtn:hover { color: var(--ink); text-decoration-color: currentColor; }
+
+/* ---------- Layout ---------- */
+.app { display: grid; gap: 0; grid-template-columns: 300px minmax(0, 1fr) 286px; grid-template-areas: "controls stage readout" "controls plots plots"; }
+.controls { grid-area: controls; border-right: 1px solid var(--rule); background: var(--surface); padding: 6px 0 24px; }
+.stage { grid-area: stage; padding: 14px 18px 8px; min-width: 0; }
+.readout { grid-area: readout; padding: 16px 18px; border-left: 1px solid var(--rule); min-width: 0; }
+.plots { grid-area: plots; padding: 6px 18px 28px; border-top: 1px solid var(--rule); min-width: 0; }
+@media (max-width: 1180px) {
+  .app { grid-template-columns: 290px minmax(0, 1fr); grid-template-areas: "controls stage" "controls readout" "controls plots"; }
+  .readout { border-left: 0; border-top: 1px solid var(--rule); }
+}
+@media (max-width: 760px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "readout" "plots" "controls"; }
+  .controls { border-right: 0; border-top: 1px solid var(--rule); }
+  .bar { padding: 10px 14px; gap: 10px 14px; }
+  .stage, .plots, .readout { padding-left: 12px; padding-right: 12px; }
+}
+
+/* ---------- Controls ---------- */
+.group { padding: 14px 18px 16px; border-bottom: 1px solid var(--rule-2); }
+.group h2 { font-size: 15px; font-weight: 600; margin: 0 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.group h2 small { font-weight: 400; color: var(--ink-3); font-size: 13px; }
+.field { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; margin: 10px 0; }
+.field label, .field .lab { font-size: 14px; color: var(--ink-2); }
+.field output, .field .val { font-family: var(--font-num); font-size: 17px; font-variant-numeric: tabular-nums; color: var(--ink); min-width: 3.2em; text-align: right; }
+.field input[type="range"] { grid-column: 1 / -1; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.note { font-size: 13px; color: var(--ink-3); margin: 6px 0 0; }
+.err { font-size: 13px; color: var(--pressure); margin: 8px 0 0; }
+.err:empty { display: none; }
+input[type="text"], input[type="number"], textarea, select {
+  background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; padding: 6px 9px; min-width: 0; }
+input[type="text"]:focus, input[type="number"]:focus, textarea:focus, select:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
+input.code { font-family: var(--font-num); font-size: 22px; width: 7.2ch; letter-spacing: 0.04em; padding: 4px 10px; }
+input.num { width: 7.5em; font-variant-numeric: tabular-nums; }
+textarea { width: 100%; min-height: 110px; font-family: var(--font-code); font-size: 12.5px; resize: vertical; }
+.btn { border: 1px solid var(--rule); background: var(--paper); color: var(--ink); padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 500; }
+.btn:hover { border-color: var(--ink-3); }
+.btn.primary { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.btn.primary:hover { opacity: 0.9; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn.small { padding: 4px 10px; font-size: 13px; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.check input { width: 16px; height: 16px; accent-color: var(--accent); }
+.tri { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tri label { font-size: 13px; color: var(--ink-2); display: grid; gap: 3px; }
+.tri input { width: 100%; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pair label { font-size: 13px; color: var(--ink-2); display: grid; gap: 3px; }
+.pair input { width: 100%; }
+.disabled-zone { opacity: 0.45; pointer-events: none; }
+.polar-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; }
+.polar-list li { display: grid; grid-template-columns: 12px 1fr auto; gap: 8px; align-items: center; font-size: 13px; }
+.swatch { width: 12px; height: 12px; border-radius: 3px; }
+.polar-list button { border: 0; background: none; color: var(--ink-3); cursor: pointer; padding: 2px 4px; font-size: 13px; }
+.polar-list button:hover { color: var(--pressure); }
+pre.script { font-family: var(--font-code); font-size: 12.5px; background: var(--paper); border: 1px solid var(--rule-2); border-radius: 6px; padding: 8px 10px; margin: 6px 0 0; overflow-x: auto; line-height: 1.5; }
+
+input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; background: transparent; cursor: pointer; }
+input[type="range"]::-webkit-slider-runnable-track { height: 4px; background: var(--rule); border-radius: 2px; }
+input[type="range"]::-moz-range-track { height: 4px; background: var(--rule); border-radius: 2px; }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); margin-top: -6px; border: 2px solid var(--paper); box-shadow: 0 0 0 1px var(--ink); }
+input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--ink); border: 2px solid var(--paper); box-shadow: 0 0 0 1px var(--ink); }
+input[type="range"]:disabled { opacity: 0.4; }
+
+/* ---------- Stage ---------- */
+.stage-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--rule); border-radius: 999px; padding: 3px 11px; font-size: 13px; cursor: pointer; background: var(--surface); color: var(--ink-2); user-select: none; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.tunnel { position: relative; border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; background: var(--paper); }
+.tunnel canvas { display: block; width: 100%; height: clamp(250px, 42vh, 470px); touch-action: none; cursor: grab; }
+.tunnel canvas.dragging { cursor: grabbing; }
+.zoom { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.zoom button { width: 30px; height: 30px; border: 1px solid var(--rule); background: var(--surface); border-radius: 6px; cursor: pointer; font-size: 16px; line-height: 1; color: var(--ink-2); }
+.legend { position: absolute; left: 10px; bottom: 8px; display: flex; gap: 12px; font-size: 12px; color: var(--ink-3); flex-wrap: wrap; pointer-events: none; }
+.legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+.alpha { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; margin-top: 12px; }
+.alpha .lab { font-size: 14px; color: var(--ink-2); line-height: 1.2; }
+.alpha .big { font-family: var(--font-num); font-size: 34px; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 3.6ch; text-align: right; line-height: 1; }
+.alpha .big small { font-size: 20px; color: var(--ink-3); font-weight: 500; }
+.scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; padding: 0 6px; }
+.alpha-track { display: grid; gap: 2px; }
+.alpha input[type="range"] { height: 28px; }
+.alpha input[type="range"]::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -9px; }
+.alpha input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; }
+.stepper { display: flex; gap: 4px; }
+.alpha-val { flex-wrap: nowrap; }
+@media (max-width: 760px) {
+  .alpha { grid-template-columns: 1fr auto; grid-template-areas: "lab val" "track track"; gap: 6px 10px; }
+  .alpha .lab { grid-area: lab; }
+  .alpha .lab br { display: none; }
+  .alpha-track { grid-area: track; }
+  .alpha-val { grid-area: val; }
+  .scale span:nth-child(even) { visibility: hidden; }
+}
+.stepper button { width: 34px; height: 34px; border: 1px solid var(--rule); border-radius: 7px; background: var(--surface); cursor: pointer; font-size: 18px; color: var(--ink-2); }
+
+/* ---------- Readout ---------- */
+.readout .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 12px; }
+@media (max-width: 1180px) and (min-width: 761px) { .readout .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .readout .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.metric { min-width: 0; }
+.metric .k { font-size: 13px; color: var(--ink-3); }
+.metric .v { font-family: var(--font-num); font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.05; white-space: nowrap; overflow: hidden; }
+.metric .v.dim { color: var(--ink-3); font-size: 22px; font-weight: 500; }
+.metric.wide { grid-column: 1 / -1; }
+.status { margin: 16px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--rule-2); font-size: 14px; }
+.status b { font-weight: 600; }
+.status.warn { border-color: color-mix(in srgb, var(--pressure) 45%, var(--rule)); }
+.facts { margin: 14px 0 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; font-size: 13.5px; }
+.facts dt { color: var(--ink-3); }
+.facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+details.xf { margin-top: 16px; font-size: 14px; }
+details.xf summary { cursor: pointer; color: var(--ink-2); }
+
+/* ---------- Plots ---------- */
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--rule); margin: 6px 0 12px; overflow-x: auto; }
+.tabs button { border: 0; background: none; padding: 10px 14px; cursor: pointer; color: var(--ink-3); font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.plot-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; min-height: 32px; }
+.plot-tools .spacer { flex: 1; }
+.plot-wrap { position: relative; }
+.plot-wrap canvas { display: block; width: 100%; height: clamp(300px, 46vh, 520px); }
+.empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; color: var(--ink-2); }
+.empty[hidden] { display: none; }
+.empty p { margin: 0 0 12px; max-width: 46ch; }
+.busy { font-size: 13px; color: var(--ink-3); }
+
+dialog { border: 1px solid var(--rule); border-radius: 12px; background: var(--surface); color: var(--ink); max-width: min(720px, 92vw); padding: 22px 24px; }
+dialog::backdrop { background: rgba(10, 18, 24, 0.45); }
+dialog h2 { margin: 0 0 8px; font-size: 20px; }
+dialog h3 { margin: 18px 0 4px; font-size: 15px; }
+dialog p, dialog li { font-size: 14.5px; color: var(--ink-2); max-width: 70ch; }
+dialog ul { padding-left: 18px; }
+dialog .close { float: right; }
+dialog img { max-width: 100%; border: 1px solid var(--rule); border-radius: 6px; }
+.toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 8px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.toast.show { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+[hidden] { display: none !important; }
+.vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1 class="wordmark">FoilLab <span>aerofoil analysis</span></h1>
+  <div class="name" id="barName" aria-live="polite">NACA 4412</div>
+  <div class="spacer"></div>
+  <div class="seg" role="group" aria-label="Flow model">
+    <button type="button" id="modeInv" aria-pressed="true">Inviscid</button>
+    <button type="button" id="modeVisc" aria-pressed="false">Viscous</button>
+  </div>
+  <button type="button" class="linkbtn" id="aboutBtn">How it works</button>
+</header>
+
+<main class="app">
+  <aside class="controls" aria-label="Analysis settings">
+    <section class="group">
+      <h2>Aerofoil</h2>
+      <div class="seg" role="group" aria-label="Aerofoil source" style="margin-bottom:10px">
+        <button type="button" id="srcNaca" aria-pressed="true">NACA code</button>
+        <button type="button" id="srcFile" aria-pressed="false">Coordinates</button>
+      </div>
+      <div id="nacaPane">
+        <div class="row">
+          <label for="nacaCode" class="vh">NACA designation</label>
+          <span style="font-family:var(--font-num);font-size:22px;color:var(--ink-3)">NACA</span>
+          <input id="nacaCode" class="code" type="text" inputmode="numeric" maxlength="5" value="4412" autocomplete="off">
+          <button type="button" class="btn small" id="nacaApply">Load</button>
+        </div>
+        <div id="naca4Sliders">
+          <div class="field"><label for="sCamber">Maximum camber</label><output id="oCamber">4% chord</output><input id="sCamber" type="range" min="0" max="9" step="1" value="4"></div>
+          <div class="field"><label for="sPos">Position of maximum camber</label><output id="oPos">40% chord</output><input id="sPos" type="range" min="1" max="9" step="1" value="4"></div>
+          <div class="field"><label for="sThick">Thickness</label><output id="oThick">12% chord</output><input id="sThick" type="range" min="1" max="40" step="1" value="12"></div>
+        </div>
+        <p class="note" id="nacaNote">4-digit codes get sliders. 5-digit codes such as 23012 work too.</p>
+      </div>
+      <div id="filePane" hidden>
+        <label for="datText" class="note" style="display:block;margin:0 0 6px">Paste x y pairs (Selig or Lednicer format, like XFOIL's LOAD), or open a .dat file.</label>
+        <textarea id="datText" spellcheck="false" placeholder="My aerofoil&#10;1.0000  0.0013&#10;0.9500  0.0147&#10;…&#10;0.0000  0.0000&#10;…&#10;1.0000 -0.0013"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button type="button" class="btn primary small" id="datApply">Analyse coordinates</button>
+          <label class="btn small" for="datFile" style="display:inline-block">Open file…</label>
+          <input id="datFile" type="file" accept=".dat,.txt,.csv,text/plain" class="vh">
+        </div>
+      </div>
+      <p class="err" id="geoErr" role="alert"></p>
+      <div class="field"><label for="sPanels">Panels</label><output id="oPanels">160</output><input id="sPanels" type="range" min="60" max="300" step="10" value="160"></div>
+      <div class="row"><button type="button" class="btn small" id="saveCoords">Save coordinates</button></div>
+    </section>
+
+    <section class="group">
+      <h2>Flap <label class="check"><input type="checkbox" id="flapOn"> <span>On</span></label></h2>
+      <div id="flapZone" class="disabled-zone">
+        <div class="field"><label for="sHinge">Hinge position</label><output id="oHinge">80% chord</output><input id="sHinge" type="range" min="0.5" max="0.95" step="0.01" value="0.8"></div>
+        <div class="field"><label for="sDefl">Deflection (positive down)</label><output id="oDefl">15°</output><input id="sDefl" type="range" min="-20" max="40" step="1" value="15"></div>
+      </div>
+    </section>
+
+    <section class="group" id="flowGroup">
+      <h2>Flow <small id="flowHint">used in viscous mode</small></h2>
+      <div class="pair">
+        <label><span>Reynolds number</span><input id="inRe" type="text" value="1,000,000" inputmode="decimal" autocomplete="off"></label>
+        <label><span>N<sub>crit</sub> (e<sup>N</sup> method)</span><input id="inNcrit" type="number" min="1" max="14" step="0.5" value="9"></label>
+      </div>
+      <p class="note">Re = ρVc/μ, based on chord. Ncrit 9 is a standard wind tunnel; lower it for turbulent air.</p>
+      <div class="pair" style="margin-top:10px">
+        <label><span>Trip, upper (x/c)</span><input id="inXtrU" type="number" min="0.01" max="1" step="0.01" value="1"></label>
+        <label><span>Trip, lower (x/c)</span><input id="inXtrL" type="number" min="0.01" max="1" step="0.01" value="1"></label>
+      </div>
+      <p class="note">1 means free transition. Use 0.01 to force turbulence at the leading edge.</p>
+    </section>
+
+    <section class="group">
+      <h2>Target lift</h2>
+      <div class="row">
+        <label for="inCL" class="lab" style="font-size:14px;color:var(--ink-2)">C<sub>L</sub></label>
+        <input id="inCL" type="number" step="0.05" value="1.0" class="num">
+        <button type="button" class="btn small" id="findCL">Find angle</button>
+      </div>
+      <p class="note" id="clNote">Finds the angle of attack that gives this lift coefficient (XFOIL's CL command).</p>
+    </section>
+
+    <section class="group">
+      <h2>Polar sweep</h2>
+      <div class="tri">
+        <label><span>From (°)</span><input id="swFrom" type="number" step="0.5" value="-4"></label>
+        <label><span>To (°)</span><input id="swTo" type="number" step="0.5" value="18"></label>
+        <label><span>Step (°)</span><input id="swStep" type="number" step="0.25" min="0.1" value="1"></label>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button type="button" class="btn primary small" id="runSweep">Run sweep</button>
+        <span class="busy" id="sweepBusy" aria-live="polite"></span>
+      </div>
+      <ul class="polar-list" id="polarList" aria-label="Stored polars"></ul>
+      <div class="row" style="margin-top:8px" id="polarActions" hidden>
+        <button type="button" class="btn small" id="savePolars">Save polars (CSV)</button>
+        <button type="button" class="btn small" id="clearPolars">Clear all</button>
+      </div>
+    </section>
+  </aside>
+
+  <section class="stage" aria-label="Flow around the aerofoil">
+    <div class="stage-head" role="group" aria-label="What to show">
+      <button type="button" class="chip" data-ov="streamlines" aria-pressed="true">Streamlines</button>
+      <button type="button" class="chip" data-ov="particles" aria-pressed="true">Moving smoke</button>
+      <button type="button" class="chip" data-ov="arrows" aria-pressed="false">Pressure arrows</button>
+      <button type="button" class="chip" data-ov="bl" aria-pressed="false">Boundary layer</button>
+      <button type="button" class="chip" data-ov="panels" aria-pressed="false">Panels</button>
+    </div>
+    <div class="tunnel">
+      <canvas id="stage" aria-label="Aerofoil with flow visualisation"></canvas>
+      <div class="zoom">
+        <button type="button" id="zIn" aria-label="Zoom in">+</button>
+        <button type="button" id="zOut" aria-label="Zoom out">−</button>
+        <button type="button" id="zReset" aria-label="Reset view" style="font-size:12px">1:1</button>
+      </div>
+      <div class="legend" id="stageLegend"></div>
+    </div>
+    <div class="alpha">
+      <label for="sAlpha" class="lab">Angle of <br>attack</label>
+      <div class="alpha-track">
+        <input id="sAlpha" type="range" min="-10" max="25" step="0.25" value="5">
+        <div class="scale" aria-hidden="true"><span>−10°</span><span>−5°</span><span>0°</span><span>5°</span><span>10°</span><span>15°</span><span>20°</span><span>25°</span></div>
+      </div>
+      <div class="row alpha-val">
+        <div class="big" id="alphaBig" aria-live="polite">5.00<small>°</small></div>
+        <div class="stepper"><button type="button" id="aDown" aria-label="Decrease angle by 0.5 degrees">−</button><button type="button" id="aUp" aria-label="Increase angle by 0.5 degrees">+</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="readout" aria-label="Results" aria-live="polite">
+    <div class="grid">
+      <div class="metric"><div class="k">Lift, C<sub>L</sub></div><div class="v" id="rCL">—</div></div>
+      <div class="metric"><div class="k">Drag, C<sub>D</sub></div><div class="v" id="rCD">—</div></div>
+      <div class="metric"><div class="k">Moment, C<sub>M</sub></div><div class="v" id="rCM">—</div></div>
+      <div class="metric"><div class="k">Lift ÷ drag</div><div class="v" id="rLD">—</div></div>
+    </div>
+    <div class="status" id="rStatus">—</div>
+    <dl class="facts" id="rFacts"></dl>
+    <details class="xf" id="xfBox">
+      <summary>Same analysis in XFOIL</summary>
+      <pre class="script" id="xfScript"></pre>
+    </details>
+  </section>
+
+  <section class="plots" aria-label="Plots">
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="cp" aria-selected="true">Pressure distribution</button>
+      <button type="button" role="tab" data-tab="polar" aria-selected="false">Polars</button>
+      <button type="button" role="tab" data-tab="bl" aria-selected="false">Boundary layer</button>
+      <button type="button" role="tab" data-tab="shape" aria-selected="false">Shape study</button>
+    </div>
+    <div class="plot-tools" id="plotTools"></div>
+    <div class="plot-wrap">
+      <canvas id="plot" aria-label="Plot"></canvas>
+      <div class="empty" id="plotEmpty" hidden></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="about" aria-labelledby="aboutTitle">
+  <button type="button" class="btn small close" data-close>Close</button>
+  <h2 id="aboutTitle">How FoilLab works</h2>
+  <p>FoilLab follows XFOIL's workflow — load a section, set the flow, run single points or polars — and solves everything in your browser.</p>
+  <h3>Geometry</h3>
+  <p>NACA 4- and 5-digit sections come from the standard NACA formulas with a closed trailing edge. Coordinate files are normalised to unit chord and any trailing-edge gap is closed. The flap rotates the section aft of the hinge about a point on the camber line, with a short rounded bend at the hinge.</p>
+  <h3>Inviscid flow</h3>
+  <p>A panel method: the surface is split into straight panels carrying sources plus a uniform vortex sheet, with the Kutta condition at the trailing edge. XFOIL uses linear-vorticity panels; both give the same potential flow. With 160 panels, lift for NACA 4415 at 5° is within 0.5% of XFOIL's inviscid value.</p>
+  <h3>Viscous flow</h3>
+  <ul>
+    <li>Laminar boundary layer: Thwaites' method.</li>
+    <li>Transition: the e<sup>N</sup> envelope method with XFOIL's amplification correlations, plus forced trips and transition at laminar separation.</li>
+    <li>Turbulent boundary layer: Head's entrainment method. Drag from the Squire–Young formula; skin friction integrated along the surface.</li>
+    <li>Coupling: displacement thickness reduces the effective camber, and trailing-edge separation reduces lift through a Kirchhoff flow-separation model. These coupling constants were calibrated against XFOIL-type polars.</li>
+  </ul>
+  <h3>How close to XFOIL</h3>
+  <p>For Reynolds numbers of 10<sup>6</sup> and above, lift before stall is typically within 0.02, drag within 5–15%, and maximum lift within about 10%. Below 3×10<sup>5</sup>, laminar separation bubbles matter and results are rougher. Past stall, treat the numbers as trends.</p>
+  <h3>Not included</h3>
+  <p>Full viscous–inviscid coupling and wake modelling, compressibility (Mach number), and XFOIL's inverse design routines (MDES, QDES).</p>
+</dialog>
+
+<dialog id="copyOut" aria-labelledby="copyTitle">
+  <button type="button" class="btn small close" data-close>Close</button>
+  <h2 id="copyTitle">Copy your data</h2>
+  <p id="copyHint">Saving files is not available in this view. Select the text below and copy it.</p>
+  <div id="copyBody"></div>
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* FoilLab solver — panel method + integral boundary layer (XFOIL-style workflow) */
+(function (root) {
+'use strict';
+const PI = Math.PI, TWO_PI = 2 * Math.PI;
+
+/* ---------------- NACA geometry ---------------- */
+function nacaHalfThickness(x, t, closedTE) {
+  const a4 = closedTE ? -0.1036 : -0.1015;
+  return 5 * t * (0.2969 * Math.sqrt(x) - 0.1260 * x - 0.3516 * x * x + 0.2843 * x * x * x + a4 * x * x * x * x);
+}
+function camber4(m, p) {
+  return function (x) {
+    if (m <= 0 || p <= 0 || p >= 1) return [0, 0];
+    if (x < p) return [m / (p * p) * (2 * p * x - x * x), 2 * m / (p * p) * (p - x)];
+    const q = (1 - p) * (1 - p);
+    return [m / q * (1 - 2 * p + 2 * p * x - x * x), 2 * m / q * (p - x)];
+  };
+}
+const N5 = {
+  0: { 1: [0.0580, 361.40], 2: [0.1260, 51.640], 3: [0.2025, 15.957], 4: [0.2900, 6.643], 5: [0.3910, 3.230] },
+  1: { 2: [0.1300, 51.990, 0.000764], 3: [0.2170, 15.793, 0.00677], 4: [0.3180, 6.520, 0.0303], 5: [0.4410, 3.191, 0.1355] }
+};
+function camber5(L, P, S) {
+  const tbl = N5[S] && N5[S][P];
+  if (!tbl) return null;
+  const sc = L / 2, r = tbl[0], k1 = tbl[1], k21 = tbl[2] || 0;
+  if (S === 0) return function (x) {
+    return x < r
+      ? [sc * k1 / 6 * (x * x * x - 3 * r * x * x + r * r * (3 - r) * x), sc * k1 / 6 * (3 * x * x - 6 * r * x + r * r * (3 - r))]
+      : [sc * k1 * r * r * r / 6 * (1 - x), -sc * k1 * r * r * r / 6];
+  };
+  const c3 = Math.pow(1 - r, 3), r3 = r * r * r;
+  return function (x) {
+    return x < r
+      ? [sc * k1 / 6 * (Math.pow(x - r, 3) - k21 * c3 * x - r3 * x + r3), sc * k1 / 6 * (3 * (x - r) * (x - r) - k21 * c3 - r3)]
+      : [sc * k1 / 6 * (k21 * Math.pow(x - r, 3) - k21 * c3 * x - r3 * x + r3), sc * k1 / 6 * (3 * k21 * (x - r) * (x - r) - k21 * c3 - r3)];
+  };
+}
+function contourFromCamberThickness(camberFn, t, n, closedTE) {
+  const ux = [], uy = [], lx = [], ly = [];
+  for (let i = 0; i <= n; i++) {
+    const x = 0.5 * (1 - Math.cos(PI * i / n));
+    const yt = nacaHalfThickness(x, t, closedTE);
+    const c = camberFn(x), th = Math.atan(c[1]);
+    ux.push(x - yt * Math.sin(th)); uy.push(c[0] + yt * Math.cos(th));
+    lx.push(x + yt * Math.sin(th)); ly.push(c[0] - yt * Math.cos(th));
+  }
+  const X = [], Y = [];
+  for (let i = n; i >= 0; i--) { X.push(ux[i]); Y.push(uy[i]); }
+  for (let i = 1; i <= n; i++) { X.push(lx[i]); Y.push(ly[i]); }
+  return { x: X, y: Y };
+}
+function parseNaca(code) {
+  const c = String(code).trim().replace(/^naca\s*/i, '');
+  if (/^\d{4}$/.test(c)) {
+    const m = +c[0] / 100, p = +c[1] / 10, t = +c.slice(2) / 100;
+    if (m > 0 && p === 0) return { error: 'The second digit (camber position) cannot be 0 when the section has camber.' };
+    if (t < 0.01) return { error: 'Thickness (last two digits) must be at least 01.' };
+    return { kind: 4, m, p, t, camber: camber4(m, p), name: 'NACA ' + c };
+  }
+  if (/^\d{5}$/.test(c)) {
+    const L = +c[0], P = +c[1], S = +c[2], t = +c.slice(3) / 100;
+    if (S > 1) return { error: 'The third digit of a 5-digit NACA code must be 0 (normal) or 1 (reflexed).' };
+    const f = camber5(L, P, S);
+    if (!f) return { error: 'Camber-position digit must be 1–5 (2–5 for reflexed sections).' };
+    if (t < 0.01) return { error: 'Thickness (last two digits) must be at least 01.' };
+    return { kind: 5, L, P, S, t, camber: f, name: 'NACA ' + c };
+  }
+  return { error: 'Enter a 4- or 5-digit NACA code, for example 2412 or 23012.' };
+}
+function nacaContour(code, nSide) {
+  const p = parseNaca(code);
+  if (p.error) return p;
+  const c = contourFromCamberThickness(p.camber, p.t, nSide || 240, true);
+  c.name = p.name; c.spec = p;
+  return c;
+}
+
+/* ---------------- Coordinate files ---------------- */
+function signedArea(x, y) {
+  let a = 0;
+  for (let i = 0; i < x.length; i++) { const j = (i + 1) % x.length; a += x[i] * y[j] - x[j] * y[i]; }
+  return 0.5 * a;
+}
+function parseDat(text) {
+  const lines = String(text).split(/\r?\n/);
+  let name = '';
+  let pts = [];
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) continue;
+    const parts = line.split(/[\s,;]+/);
+    const a = parseFloat(parts[0]), b = parseFloat(parts[1]);
+    if (parts.length >= 2 && isFinite(a) && isFinite(b) && /^[-+.\d]/.test(parts[0])) pts.push([a, b]);
+    else if (!pts.length && !name) name = line.slice(0, 60);
+  }
+  if (pts.length && pts[0][0] > 1.5 && pts[0][1] > 1.5) { // Lednicer format
+    const nu = Math.round(pts[0][0]), nl = Math.round(pts[0][1]);
+    const rest = pts.slice(1), up = rest.slice(0, nu), lo = rest.slice(nu, nu + nl);
+    if (up.length < 3 || lo.length < 3) return { error: 'This looks like a Lednicer file, but the point counts do not match the data.' };
+    pts = up.slice().reverse().concat(lo.slice(1));
+  }
+  const clean = [];
+  for (const p of pts) {
+    const q = clean[clean.length - 1];
+    if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-9) clean.push(p);
+  }
+  if (clean.length < 12) return { error: 'Found fewer than 12 coordinate pairs. Paste x y pairs, one per line.' };
+  let x = clean.map(p => p[0]), y = clean.map(p => p[1]);
+  // start at the trailing edge (max x)
+  let imax = 0;
+  for (let i = 1; i < x.length; i++) if (x[i] > x[imax]) imax = i;
+  if (imax !== 0 && imax !== x.length - 1) {
+    x = x.slice(imax).concat(x.slice(0, imax)); y = y.slice(imax).concat(y.slice(0, imax));
+    x.push(x[0]); y.push(y[0]);
+  }
+  if (signedArea(x, y) < 0) { x.reverse(); y.reverse(); }
+  const r = normalizeContour(x, y);
+  if (r.error) return r;
+  const gap = Math.hypot(r.x[0] - r.x[r.x.length - 1], r.y[0] - r.y[r.y.length - 1]);
+  const c = closeTE(r.x, r.y);
+  c.name = name || 'Loaded airfoil'; c.teGap = gap;
+  return c;
+}
+function closeTE(x, y) {
+  const n = x.length, X = x.slice(), Y = y.slice();
+  const gx = X[0] - X[n - 1], gy = Y[0] - Y[n - 1];
+  let ile = 0;
+  for (let i = 1; i < n; i++) if (X[i] < X[ile]) ile = i;
+  for (let i = 0; i < n; i++) {
+    const f = Math.pow(Math.max(0, Math.min(1, x[i])), 2), sgn = i <= ile ? -0.5 : 0.5;
+    if (i === ile) continue;
+    X[i] += sgn * f * gx; Y[i] += sgn * f * gy;
+  }
+  X[n - 1] = X[0]; Y[n - 1] = Y[0];
+  return { x: X, y: Y };
+}
+function normalizeContour(x, y) {
+  let ile = 0;
+  for (let i = 1; i < x.length; i++) if (x[i] < x[ile]) ile = i;
+  const xte = 0.5 * (x[0] + x[x.length - 1]);
+  const ch = xte - x[ile];
+  if (!(ch > 0)) return { error: 'Could not find a chord: check that the coordinates trace a closed airfoil.' };
+  const x0 = x[ile], y0 = y[ile];
+  return { x: x.map(v => (v - x0) / ch), y: y.map(v => (v - y0) / ch) };
+}
+
+/* ---------------- Flap (GDES FLAP equivalent) ---------------- */
+function surfaceYAt(cx, cy, xq) {
+  let ile = 0;
+  for (let i = 1; i < cx.length; i++) if (cx[i] < cx[ile]) ile = i;
+  const interp = (xs, ys) => {
+    for (let i = 0; i < xs.length - 1; i++) {
+      const a = xs[i], b = xs[i + 1];
+      if ((xq - a) * (xq - b) <= 0 && a !== b) return ys[i] + (ys[i + 1] - ys[i]) * (xq - a) / (b - a);
+    }
+    return ys[ys.length - 1];
+  };
+  const ux = cx.slice(0, ile + 1).reverse(), uy = cy.slice(0, ile + 1).reverse();
+  const lx = cx.slice(ile), ly = cy.slice(ile);
+  return [interp(ux, uy), interp(lx, ly)];
+}
+function applyFlap(contour, xh, deflDeg) {
+  if (!deflDeg) return contour;
+  const [yu, yl] = surfaceYAt(contour.x, contour.y, xh);
+  const yh = 0.5 * (yu + yl), th = Math.max(yu - yl, 0.005);
+  const d = deflDeg * PI / 180;
+  const b = Math.max(0.02, 0.9 * th * Math.abs(d));
+  const X = [], Y = [];
+  for (let i = 0; i < contour.x.length; i++) {
+    const x = contour.x[i], y = contour.y[i];
+    let s = (x - (xh - b)) / (2 * b);
+    s = s <= 0 ? 0 : s >= 1 ? 1 : s * s * (3 - 2 * s);
+    const a = d * s, dx = x - xh, dy = y - yh;
+    X.push(xh + dx * Math.cos(a) + dy * Math.sin(a));
+    Y.push(yh - dx * Math.sin(a) + dy * Math.cos(a));
+  }
+  return { x: X, y: Y, hinge: [xh, yh] };
+}
+
+/* ---------------- Splines & repaneling ---------------- */
+function splineCoef(s, v) {
+  const n = s.length, m = new Float64Array(n);
+  if (n < 3) return m;
+  const a = new Float64Array(n), b = new Float64Array(n), c = new Float64Array(n), r = new Float64Array(n);
+  b[0] = 1; b[n - 1] = 1;
+  for (let i = 1; i < n - 1; i++) {
+    const h0 = s[i] - s[i - 1], h1 = s[i + 1] - s[i];
+    a[i] = h0; b[i] = 2 * (h0 + h1); c[i] = h1;
+    r[i] = 6 * ((v[i + 1] - v[i]) / h1 - (v[i] - v[i - 1]) / h0);
+  }
+  for (let i = 1; i < n; i++) { const w = a[i] / b[i - 1]; b[i] -= w * c[i - 1]; r[i] -= w * r[i - 1]; }
+  m[n - 1] = r[n - 1] / b[n - 1];
+  for (let i = n - 2; i >= 0; i--) m[i] = (r[i] - c[i] * m[i + 1]) / b[i];
+  return m;
+}
+function splineEval(s, v, m, t) {
+  let lo = 0, hi = s.length - 1;
+  if (t <= s[0]) { lo = 0; hi = 1; } else if (t >= s[hi]) { lo = hi - 1; } else {
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (s[mid] > t) hi = mid; else lo = mid; }
+  }
+  hi = lo + 1;
+  const h = s[hi] - s[lo], A = (s[hi] - t) / h, B = (t - s[lo]) / h;
+  const val = A * v[lo] + B * v[hi] + ((A * A * A - A) * m[lo] + (B * B * B - B) * m[hi]) * h * h / 6;
+  const d1 = (v[hi] - v[lo]) / h - (3 * A * A - 1) / 6 * h * m[lo] + (3 * B * B - 1) / 6 * h * m[hi];
+  const d2 = A * m[lo] + B * m[hi];
+  return [val, d1, d2];
+}
+function repanel(cx, cy, nPan) {
+  const s = [0];
+  for (let i = 1; i < cx.length; i++) s.push(s[i - 1] + Math.hypot(cx[i] - cx[i - 1], cy[i] - cy[i - 1]));
+  const mx = splineCoef(s, cx), my = splineCoef(s, cy);
+  const S = s[s.length - 1];
+  let ile = 0;
+  for (let i = 1; i < cx.length; i++) if (cx[i] < cx[ile]) ile = i;
+  let a = s[Math.max(ile - 1, 0)], b = s[Math.min(ile + 1, s.length - 1)];
+  const gr = 0.5 * (Math.sqrt(5) - 1);
+  for (let k = 0; k < 60; k++) {
+    const c1 = b - gr * (b - a), c2 = a + gr * (b - a);
+    if (splineEval(s, cx, mx, c1)[0] < splineEval(s, cx, mx, c2)[0]) b = c2; else a = c1;
+  }
+  const sLE = 0.5 * (a + b);
+  const nU = Math.round(nPan / 2), nL = nPan - nU;
+  function side(s0, s1, n) {
+    const M = 800, ss = [], W = [0];
+    for (let k = 0; k <= M; k++) ss.push(s0 + (s1 - s0) * k / M);
+    const w = ss.map(t => {
+      const X = splineEval(s, cx, mx, t), Y = splineEval(s, cy, my, t);
+      const den = Math.pow(X[1] * X[1] + Y[1] * Y[1], 1.5) || 1;
+      const kap = Math.abs(X[1] * Y[2] - Y[1] * X[2]) / den;
+      return 1 + 0.15 * Math.sqrt(Math.min(kap, 400));
+    });
+    for (let k = 1; k <= M; k++) W.push(W[k - 1] + 0.5 * (w[k] + w[k - 1]) * Math.abs(ss[k] - ss[k - 1]));
+    const Wt = W[M], out = [];
+    for (let j = 0; j <= n; j++) {
+      const u = 0.5 * (1 - Math.cos(PI * j / n)) * Wt;
+      let k = 0;
+      while (k < M - 1 && W[k + 1] < u) k++;
+      const f = (u - W[k]) / ((W[k + 1] - W[k]) || 1);
+      out.push(ss[k] + f * (ss[k + 1] - ss[k]));
+    }
+    return out;
+  }
+  const su = side(sLE, 0, nU).reverse();
+  const sl = side(sLE, S, nL);
+  const X = [], Y = [];
+  for (const t of su) { X.push(splineEval(s, cx, mx, t)[0]); Y.push(splineEval(s, cy, my, t)[0]); }
+  for (let j = 1; j < sl.length; j++) { X.push(splineEval(s, cx, mx, sl[j])[0]); Y.push(splineEval(s, cy, my, sl[j])[0]); }
+  return { x: X, y: Y };
+}
+
+/* ---------------- Linear algebra ---------------- */
+function luFactor(A, n) {
+  const piv = new Int32Array(n);
+  for (let k = 0; k < n; k++) {
+    let p = k, mx = Math.abs(A[k * n + k]);
+    for (let i = k + 1; i < n; i++) { const v = Math.abs(A[i * n + k]); if (v > mx) { mx = v; p = i; } }
+    piv[k] = p;
+    if (p !== k) for (let j = 0; j < n; j++) { const t = A[k * n + j]; A[k * n + j] = A[p * n + j]; A[p * n + j] = t; }
+    const d = A[k * n + k];
+    for (let i = k + 1; i < n; i++) {
+      const f = (A[i * n + k] /= d);
+      if (f !== 0) for (let j = k + 1; j < n; j++) A[i * n + j] -= f * A[k * n + j];
+    }
+  }
+  return piv;
+}
+function luSolve(A, piv, n, b) {
+  const x = Float64Array.from(b);
+  for (let k = 0; k < n; k++) { const p = piv[k]; if (p !== k) { const t = x[k]; x[k] = x[p]; x[p] = t; } }
+  for (let i = 1; i < n; i++) { let s = x[i]; for (let j = 0; j < i; j++) s -= A[i * n + j] * x[j]; x[i] = s; }
+  for (let i = n - 1; i >= 0; i--) { let s = x[i]; for (let j = i + 1; j < n; j++) s -= A[i * n + j] * x[j]; x[i] = s / A[i * n + i]; }
+  return x;
+}
+
+/* ---------------- Hess–Smith panel solver ---------------- */
+function buildSolver(seligX, seligY) {
+  const X = seligX.slice().reverse(), Y = seligY.slice().reverse(); // clockwise: TE lower -> LE -> TE upper
+  const N = X.length - 1;
+  const xm = new Float64Array(N), ym = new Float64Array(N), len = new Float64Array(N);
+  const th = new Float64Array(N), sn = new Float64Array(N), cs = new Float64Array(N);
+  for (let j = 0; j < N; j++) {
+    const dx = X[j + 1] - X[j], dy = Y[j + 1] - Y[j];
+    xm[j] = 0.5 * (X[j] + X[j + 1]); ym[j] = 0.5 * (Y[j] + Y[j + 1]);
+    len[j] = Math.hypot(dx, dy); th[j] = Math.atan2(dy, dx); sn[j] = dy / len[j]; cs[j] = dx / len[j];
+  }
+  const M = N + 1;
+  const A = new Float64Array(M * M), Bt = new Float64Array(N * N), Ct = new Float64Array(N);
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      const dx = xm[i] - X[j], dy = ym[i] - Y[j];
+      const xs = dx * cs[j] + dy * sn[j], ys = -dx * sn[j] + dy * cs[j], L = len[j];
+      const r1 = xs * xs + ys * ys, r2 = (xs - L) * (xs - L) + ys * ys;
+      const lnr = i === j ? 0 : 0.5 * Math.log(r1 / r2);
+      const beta = i === j ? PI : Math.atan2(ys, xs - L) - Math.atan2(ys, xs);
+      const sd = Math.sin(th[i] - th[j]), cd = Math.cos(th[i] - th[j]);
+      A[i * M + j] = (-lnr * sd + beta * cd) / TWO_PI;
+      A[i * M + N] += (-beta * sd - lnr * cd) / TWO_PI;
+      Bt[i * N + j] = (lnr * cd + beta * sd) / TWO_PI;
+      Ct[i] += (beta * cd - lnr * sd) / TWO_PI;
+    }
+  }
+  for (let j = 0; j < N; j++) A[N * M + j] = Bt[j] + Bt[(N - 1) * N + j];
+  A[N * M + N] = Ct[0] + Ct[N - 1];
+  const rc = new Float64Array(M), rs = new Float64Array(M);
+  for (let i = 0; i < N; i++) { rc[i] = sn[i]; rs[i] = -cs[i]; }
+  rc[N] = -(cs[0] + cs[N - 1]); rs[N] = -(sn[0] + sn[N - 1]);
+  const piv = luFactor(A, M);
+  const s0 = luSolve(A, piv, M, rc), s1 = luSolve(A, piv, M, rs);
+  const vt0 = new Float64Array(N), vt1 = new Float64Array(N);
+  for (let i = 0; i < N; i++) {
+    let a = cs[i], b = sn[i];
+    for (let j = 0; j < N; j++) { a += Bt[i * N + j] * s0[j]; b += Bt[i * N + j] * s1[j]; }
+    vt0[i] = a + Ct[i] * s0[N]; vt1[i] = b + Ct[i] * s1[N];
+  }
+  let iLE = 0;
+  for (let k = 1; k <= N; k++) if (X[k] < X[iLE]) iLE = k;
+  let perim = 0; for (let j = 0; j < N; j++) perim += len[j];
+  return { N, X, Y, xm, ym, len, th, sn, cs, vt0, vt1, q0: s0.subarray(0, N), q1: s1.subarray(0, N), g0: s0[N], g1: s1[N], iLE, perim };
+}
+function surfaceVt(sol, alpha) {
+  const ca = Math.cos(alpha), sa = Math.sin(alpha), v = new Float64Array(sol.N);
+  for (let i = 0; i < sol.N; i++) v[i] = ca * sol.vt0[i] + sa * sol.vt1[i];
+  return v;
+}
+function integrateCp(sol, cp, alpha) {
+  let cx = 0, cy = 0, cm = 0;
+  for (let i = 0; i < sol.N; i++) {
+    const L = sol.len[i], fx = cp[i] * L * sol.sn[i], fy = -cp[i] * L * sol.cs[i];
+    cx += fx; cy += fy; cm -= (sol.xm[i] - 0.25) * fy - sol.ym[i] * fx;
+  }
+  const ca = Math.cos(alpha), sa = Math.sin(alpha);
+  return { CL: cy * ca - cx * sa, CD: cx * ca + cy * sa, CM: cm };
+}
+function inviscid(sol, alpha) {
+  const vt = surfaceVt(sol, alpha), cp = new Float64Array(sol.N);
+  for (let i = 0; i < sol.N; i++) cp[i] = 1 - vt[i] * vt[i];
+  const f = integrateCp(sol, cp, alpha);
+  return { vt, cp, CL: f.CL, CDp: f.CD, CM: f.CM };
+}
+function clInv(sol, alpha) { return inviscid(sol, alpha).CL; }
+function alphaForInviscidCL(sol, target, guess) {
+  let a0 = guess, f0 = clInv(sol, a0) - target, a1 = a0 + 0.01, f1 = clInv(sol, a1) - target;
+  for (let k = 0; k < 30 && Math.abs(f1) > 1e-7; k++) {
+    const d = f1 - f0; if (Math.abs(d) < 1e-14) break;
+    const a2 = a1 - f1 * (a1 - a0) / d;
+    a0 = a1; f0 = f1; a1 = Math.max(-1.2, Math.min(1.2, a2)); f1 = clInv(sol, a1) - target;
+  }
+  return a1;
+}
+function velocityAt(sol, alpha, x, y) {
+  const ca = Math.cos(alpha), sa = Math.sin(alpha);
+  let u = ca, v = sa;
+  const g = ca * sol.g0 + sa * sol.g1;
+  for (let j = 0; j < sol.N; j++) {
+    const q = ca * sol.q0[j] + sa * sol.q1[j], L = sol.len[j];
+    const dx = x - sol.xm[j], dy = y - sol.ym[j], r2 = dx * dx + dy * dy;
+    if (r2 > 9 * L * L) {
+      const f = L / (TWO_PI * r2);
+      u += f * (q * dx + g * dy); v += f * (q * dy - g * dx);
+    } else {
+      const ex = x - sol.X[j], ey = y - sol.Y[j];
+      const xs = ex * sol.cs[j] + ey * sol.sn[j], ys = -ex * sol.sn[j] + ey * sol.cs[j];
+      const r1 = xs * xs + ys * ys, rr = (xs - L) * (xs - L) + ys * ys;
+      const lnr = 0.5 * Math.log((r1 + 1e-30) / (rr + 1e-30));
+      const beta = Math.atan2(ys, xs - L) - Math.atan2(ys, xs);
+      const us = (q * lnr + g * beta) / TWO_PI, vs = (q * beta - g * lnr) / TWO_PI;
+      u += us * sol.cs[j] - vs * sol.sn[j]; v += us * sol.sn[j] + vs * sol.cs[j];
+    }
+  }
+  return [u, v];
+}
+function insideBody(sol, x, y) {
+  let c = false;
+  const X = sol.X, Y = sol.Y, n = X.length;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    if (((Y[i] > y) !== (Y[j] > y)) && (x < (X[j] - X[i]) * (y - Y[i]) / (Y[j] - Y[i]) + X[i])) c = !c;
+  }
+  return c;
+}
+function traceStreamlines(sol, alpha, opts) {
+  const o = Object.assign({ n: 25, span: 1.3, dt: 0.006, maxSteps: 900, box: [-0.9, 2.0, -0.85, 0.85] }, opts || {});
+  const ca = Math.cos(alpha), sa = Math.sin(alpha), lines = [];
+  const cxp = 0.5, D = o.D || 1.6;
+  for (let k = 0; k < o.n; k++) {
+    const off = -o.span / 2 + o.span * k / (o.n - 1) + (o.jitter || 0);
+    let x = cxp - D * ca - off * sa, y = -D * sa + off * ca;
+    const pts = [x, y];
+    for (let st = 0; st < o.maxSteps; st++) {
+      const v1 = velocityAt(sol, alpha, x, y);
+      const xh = x + 0.5 * o.dt * v1[0], yh = y + 0.5 * o.dt * v1[1];
+      const v2 = velocityAt(sol, alpha, xh, yh);
+      const nx = x + o.dt * v2[0], ny = y + o.dt * v2[1];
+      if (nx > -0.05 && nx < 1.05 && Math.abs(ny) < 0.3 && insideBody(sol, nx, ny)) break;
+      x = nx; y = ny; pts.push(x, y);
+      if (x > o.box[1] || y < o.box[2] - 0.6 || y > o.box[3] + 0.6) break;
+    }
+    lines.push(Float32Array.from(pts));
+  }
+  return lines;
+}
+
+/* ---------------- Boundary layer ---------------- */
+function dampl(Hk, th, Rt) {
+  Hk = Math.max(Hk, 1.05);
+  const hmi = 1 / (Hk - 1);
+  const grc = 2.492 * Math.pow(hmi, 0.43) + 0.7 * (Math.tanh(14 * hmi - 9.24) + 1);
+  const gr = Math.log10(Math.max(Rt, 1)), dgr = 0.08;
+  if (gr < grc - dgr) return 0;
+  const rn = (gr - (grc - dgr)) / (2 * dgr), rf = rn >= 1 ? 1 : 3 * rn * rn - 2 * rn * rn * rn;
+  const af = -0.05 + 2.7 * hmi - 5.5 * hmi * hmi + 3 * hmi * hmi * hmi;
+  const dadr = 0.028 * (Hk - 1) - 0.0345 * Math.exp(-Math.pow(3.87 * hmi - 2.52, 2));
+  return Math.max(0, af * dadr / th * rf);
+}
+function thwaites(lam) {
+  lam = Math.max(-0.1, Math.min(0.25, lam));
+  if (lam >= 0) return [2.61 - 3.75 * lam + 5.24 * lam * lam, 0.22 + 1.57 * lam - 1.8 * lam * lam];
+  return [2.088 + 0.0731 / (lam + 0.14), 0.22 + 1.402 * lam + 0.018 * lam / (lam + 0.107)];
+}
+function H1ofH(H) { return H <= 1.6 ? 0.8234 * Math.pow(H - 1.1, -1.287) + 3.3 : 1.5501 * Math.pow(H - 0.6778, -3.064) + 3.3; }
+function HofH1(H1) { H1 = Math.max(H1, 3.32); return H1 >= 5.3 ? 0.86 * Math.pow(H1 - 3.3, -0.777) + 1.1 : 1.1538 * Math.pow(H1 - 3.3, -0.326) + 0.6778; }
+function headRHS(th, H1, ue, due, Re) {
+  const H = HofH1(H1), Rt = Math.max(Re * ue * th, 20);
+  const cf = 0.246 * Math.pow(10, -0.678 * H) * Math.pow(Rt, -0.268);
+  const dth = 0.5 * cf - (H + 2) * th * due / ue;
+  const F = 0.0306 * Math.pow(Math.max(H1 - 3, 0.02), -0.6169);
+  const dH1 = F / th - H1 * (due / ue + dth / th);
+  return [dth, dH1, H, cf];
+}
+function buildSideStations(sol, vt) {
+  const N = sol.N, iLE = sol.iLE;
+  let k = -1, best = 1e9;
+  for (let i = 0; i < N - 1; i++) if (vt[i] < 0 && vt[i + 1] >= 0 && Math.abs(i + 0.5 - iLE) < best) { best = Math.abs(i + 0.5 - iLE); k = i; }
+  if (k < 0) { k = Math.max(0, Math.min(N - 2, iLE - 1)); }
+  const den = vt[k + 1] - vt[k];
+  const frac = Math.abs(den) > 1e-12 ? Math.max(0, Math.min(1, -vt[k] / den)) : 0.5;
+  const d = 0.5 * (sol.len[k] + sol.len[k + 1]);
+  const xs = sol.xm[k] + frac * (sol.xm[k + 1] - sol.xm[k]), ys = sol.ym[k] + frac * (sol.ym[k + 1] - sol.ym[k]);
+  const up = { s: [0], ue: [0], x: [xs], y: [ys], idx: [-1] }, lo = { s: [0], ue: [0], x: [xs], y: [ys], idx: [-1] };
+  let s = 0;
+  for (let i = k + 1; i < N; i++) {
+    s += i === k + 1 ? (1 - frac) * d : 0.5 * (sol.len[i - 1] + sol.len[i]);
+    up.s.push(s); up.ue.push(Math.abs(vt[i])); up.x.push(sol.xm[i]); up.y.push(sol.ym[i]); up.idx.push(i);
+  }
+  s = 0;
+  for (let i = k; i >= 0; i--) {
+    s += i === k ? frac * d : 0.5 * (sol.len[i] + sol.len[i + 1]);
+    lo.s.push(s); lo.ue.push(Math.abs(vt[i])); lo.x.push(sol.xm[i]); lo.y.push(sol.ym[i]); lo.idx.push(i);
+  }
+  return { up, lo, stag: [xs, ys], k };
+}
+function relaxTE(st, geoTest) {
+  const xs = [], us = [];
+  for (let m = 1; m < st.s.length; m++) if (geoTest(st.idx[m]) && st.x[m] > 0.78 && st.x[m] < 0.93) { xs.push(st.x[m]); us.push(st.ue[m]); }
+  const ue = st.ue.slice();
+  if (xs.length < 3) return ue;
+  let sx = 0, su = 0, sxx = 0, sxu = 0;
+  for (let i = 0; i < xs.length; i++) { sx += xs[i]; su += us[i]; sxx += xs[i] * xs[i]; sxu += xs[i] * us[i]; }
+  const nn = xs.length, b = (nn * sxu - sx * su) / ((nn * sxx - sx * sx) || 1), a = (su - b * sx) / nn;
+  for (let m = 1; m < ue.length; m++) if (geoTest(st.idx[m]) && st.x[m] >= 0.93) ue[m] = Math.max(ue[m], a + b * Math.min(st.x[m], 1));
+  return ue;
+}
+function marchSide(st, Re, Ncrit, xtrip, geoTest, alpha, P) {
+  const n = st.s.length, s = st.s, ue = relaxTE(st, geoTest);
+  const HS = P.hsep;
+  const due = new Float64Array(n);
+  for (let m = 0; m < n; m++) {
+    const a = Math.max(m - 1, 0), b = Math.min(m + 1, n - 1);
+    due[m] = (ue[b] - ue[a]) / ((s[b] - s[a]) || 1e-9);
+  }
+  const theta = new Float64Array(n), H = new Float64Array(n), cf = new Float64Array(n), amp = new Float64Array(n), state = new Uint8Array(n);
+  theta[0] = Math.sqrt(0.075 / (Re * Math.max(due[0], 1e-3))); H[0] = 2.24;
+  let I = 0, N = 0, axPrev = 0, mode = 0, tr = null, sep = null, th = theta[0], H1 = 0, lamPrev = 0.075, thSep = 0;
+  const ca = Math.cos(alpha), sa = Math.sin(alpha);
+  let cdf = 0;
+  function headIntegrate(sa_, sb, ua, ub, da, db) {
+    const span = sb - sa_;
+    if (span <= 0) return null;
+    const nsub = Math.min(600, Math.max(2, Math.ceil(span / Math.min(4 * th, 0.002))));
+    const h = span / nsub;
+    const U = t => ua + (ub - ua) * (t - sa_) / span, Dd = t => da + (db - da) * (t - sa_) / span;
+    let t = sa_;
+    for (let q = 0; q < nsub; q++) {
+      const k1 = headRHS(th, H1, U(t), Dd(t), Re);
+      const k2 = headRHS(th + 0.5 * h * k1[0], H1 + 0.5 * h * k1[1], U(t + 0.5 * h), Dd(t + 0.5 * h), Re);
+      const k3 = headRHS(th + 0.5 * h * k2[0], H1 + 0.5 * h * k2[1], U(t + 0.5 * h), Dd(t + 0.5 * h), Re);
+      const k4 = headRHS(th + h * k3[0], H1 + h * k3[1], U(t + h), Dd(t + h), Re);
+      const Hprev = HofH1(H1);
+      th = Math.max(th + h / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]), 1e-7);
+      H1 = Math.min(Math.max(H1 + h / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]), 3.32), 20);
+      t += h;
+      const Hn = HofH1(H1);
+      if (Hn >= HS) { const fr = Math.max(0, Math.min(1, (HS - Hprev) / ((Hn - Hprev) || 1))); thSep = th; return t - h + h * fr; }
+    }
+    return null;
+  }
+  for (let m = 1; m < n; m++) {
+    const ds = s[m] - s[m - 1];
+    if (mode === 0) {
+      I += 0.5 * (Math.pow(ue[m], 5) + Math.pow(ue[m - 1], 5)) * ds;
+      const u = Math.max(ue[m], 1e-6);
+      const thn = Math.sqrt(0.45 * I / (Re * Math.pow(u, 6)));
+      const lamRaw = thn * thn * Re * due[m];
+      const [Hl, l] = thwaites(lamRaw);
+      const Rt = Re * u * thn;
+      const ax = P.ampf * dampl(Hl, thn, Rt);
+      const Nn = N + 0.5 * (ax + axPrev) * ds;
+      let frac = 2, reason = null;
+      if (Nn >= Ncrit) { frac = (Ncrit - N) / ((Nn - N) || 1); reason = 'free'; }
+      if (geoTest(st.idx[m]) && st.x[m] >= xtrip && xtrip < 1) {
+        const xa = st.x[m - 1], f = geoTest(st.idx[m - 1]) && xa < xtrip ? (xtrip - xa) / ((st.x[m] - xa) || 1) : 0;
+        if (f < frac) { frac = f; reason = 'forced'; }
+      }
+      if (lamRaw < -0.09 && frac > 1) { frac = (lamPrev + 0.09) / ((lamPrev - lamRaw) || 1); reason = 'bubble'; }
+      if (reason) {
+        frac = Math.max(0, Math.min(1, frac));
+        const str = s[m - 1] + frac * ds;
+        th = theta[m - 1] + frac * (thn - theta[m - 1]);
+        H1 = H1ofH(1.4);
+        tr = { s: str, x: st.x[m - 1] + frac * (st.x[m] - st.x[m - 1]), y: st.y[m - 1] + frac * (st.y[m] - st.y[m - 1]), reason, m };
+        mode = 1;
+        const uS = ue[m - 1] + frac * (ue[m] - ue[m - 1]), dS = due[m - 1] + frac * (due[m] - due[m - 1]);
+        const hit = headIntegrate(str, s[m], uS, ue[m], dS, due[m]);
+        theta[m] = th; H[m] = HofH1(H1); amp[m] = Math.min(Nn, Ncrit); state[m] = 1;
+        const Rt2 = Math.max(Re * u * th, 20);
+        cf[m] = 0.246 * Math.pow(10, -0.678 * H[m]) * Math.pow(Rt2, -0.268) * u * u;
+        if (hit !== null) { mode = 2; sep = { s: hit, x: st.x[m], y: st.y[m], m }; state[m] = 2; cf[m] = 0; }
+      } else {
+        theta[m] = thn; H[m] = Hl; amp[m] = Nn; N = Nn; axPrev = ax; lamPrev = lamRaw;
+        cf[m] = 2 * l * u / (Re * thn);
+      }
+    } else if (mode === 1) {
+      const hit = headIntegrate(s[m - 1], s[m], ue[m - 1], ue[m], due[m - 1], due[m]);
+      theta[m] = th; H[m] = HofH1(H1); amp[m] = Ncrit; state[m] = 1;
+      const u = Math.max(ue[m], 1e-6), Rt2 = Math.max(Re * u * th, 20);
+      cf[m] = 0.246 * Math.pow(10, -0.678 * H[m]) * Math.pow(Rt2, -0.268) * u * u;
+      if (hit !== null) {
+        mode = 2;
+        const f = (hit - s[m - 1]) / (ds || 1);
+        sep = { s: hit, x: st.x[m - 1] + f * (st.x[m] - st.x[m - 1]), y: st.y[m - 1] + f * (st.y[m] - st.y[m - 1]), m };
+        state[m] = 2; cf[m] = 0;
+      }
+    } else {
+      theta[m] = theta[m - 1]; H[m] = H[m - 1]; cf[m] = 0; amp[m] = amp[m - 1]; state[m] = 2;
+    }
+    const dxw = (st.x[m] - st.x[m - 1]) * ca + (st.y[m] - st.y[m - 1]) * sa;
+    cdf += 0.5 * (cf[m] + cf[m - 1]) * dxw;
+  }
+  const dstar = new Float64Array(n);
+  for (let m = 0; m < n; m++) dstar[m] = H[m] * theta[m];
+  if (sep) {
+    const d0 = HS * (thSep || theta[Math.max(sep.m - 1, 0)]);
+    sep.dstar = d0;
+    for (let m = sep.m; m < n; m++) dstar[m] = d0 + P.cs * Math.max(0, s[m] - sep.s);
+  }
+  const e = sep ? Math.max(sep.m - 1, 1) : n - 1;
+  const ueE = Math.max(ue[e], 0.05), HE = Math.min(H[e], 2.5);
+  const cdSY = 2 * theta[e] * Math.pow(ueE, (HE + 5) / 2);
+  return { s, ue, x: st.x, y: st.y, idx: st.idx, theta, H, dstar, cf, amp, state, tr, sep, cdf, cdSY };
+}
+function interpX(xs, vs, xq) {
+  if (xq <= xs[0]) return xs[0] > 1e-9 ? vs[0] * Math.max(xq, 0) / xs[0] : vs[0];
+  if (xq >= xs[xs.length - 1]) return vs[vs.length - 1];
+  let lo = 0, hi = xs.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (xs[m] > xq) hi = m; else lo = m; }
+  return vs[lo] + (vs[hi] - vs[lo]) * (xq - xs[lo]) / ((xs[hi] - xs[lo]) || 1);
+}
+function geoDistribution(side, isUpperGeo, sol) {
+  const pts = [];
+  for (let m = 1; m < side.s.length; m++) {
+    const j = side.idx[m];
+    if ((j >= sol.iLE) === isUpperGeo) pts.push([side.x[m], side.dstar[m]]);
+  }
+  pts.sort((a, b) => a[0] - b[0]);
+  const xs = [], vs = [];
+  for (const p of pts) { if (!xs.length || p[0] > xs[xs.length - 1] + 1e-9) { xs.push(p[0]); vs.push(p[1]); } }
+  if (!xs.length) { xs.push(0, 1); vs.push(0, 0); }
+  return [xs, vs];
+}
+function decamber(sol, up, lo) {
+  const [xu, du] = geoDistribution(up, true, sol), [xl, dl] = geoDistribution(lo, false, sol);
+  const M = 160; let dcl = 0, dcm = 0, prev = 0, tPrev = 0, xPrev = 0;
+  for (let k = 1; k <= M; k++) {
+    const t = PI * k / M, x = 0.5 * (1 - Math.cos(t));
+    const yc = 0.5 * (interpX(xu, du, x) - interpX(xl, dl, x));
+    const slope = (yc - prev) / ((x - xPrev) || 1e-12), tm = 0.5 * (t + tPrev), dt = t - tPrev;
+    dcl += 2 * slope * (Math.cos(tm) - 1) * dt;
+    dcm += 0.5 * slope * (Math.cos(2 * tm) - Math.cos(tm)) * dt;
+    prev = yc; tPrev = t; xPrev = x;
+  }
+  return [dcl, dcm];
+}
+const DEFAULTS = { kdec: 1.3, hsep: 2.5, ksep: 0.10, fgain: 2.5, bgeo: 0.6, ampf: 0.85, cs: 0.05 };
+function kirchhoff(f) { const r = (1 + Math.sqrt(Math.max(0, Math.min(1, f)))) / 2; return r * r; }
+function boundaryLayer(sol, vt, alpha, o) {
+  const stn = buildSideStations(sol, vt);
+  const upTest = j => j >= sol.iLE, loTest = j => j >= 0 && j < sol.iLE;
+  const P = Object.assign({}, DEFAULTS, o.model || {});
+  const up = marchSide(stn.up, o.Re, o.Ncrit, o.xtrU, upTest, alpha, P);
+  const lo = marchSide(stn.lo, o.Re, o.Ncrit, o.xtrL, loTest, alpha, P);
+  return { up, lo, stag: stn.stag };
+}
+function viscous(sol, alpha, o, alphaEffGuess) {
+  const P = Object.assign({}, DEFAULTS, o.model || {});
+  const inv = inviscid(sol, alpha);
+  let bl = null, dcl = 0, dcm = 0, K = 1, conv = false, it = 0;
+  function resid(ae) {
+    const ab = ae + P.bgeo * (alpha - ae);
+    bl = boundaryLayer(sol, surfaceVt(sol, ab), ab, o);
+    [dcl, dcm] = decamber(sol, bl.up, bl.lo);
+    dcl *= P.kdec; dcm *= P.kdec;
+    const fU = bl.up.sep ? Math.max(0, 1 - P.fgain * (1 - bl.up.sep.x)) : 1;
+    const fL = bl.lo.sep ? Math.max(0, 1 - P.fgain * (1 - bl.lo.sep.x)) : 1;
+    K = kirchhoff(fU) * kirchhoff(fL);
+    it++;
+    return clInv(sol, ae) - (inv.CL + dcl) * K;
+  }
+  const a0 = sol.alpha0 != null ? sol.alpha0 : (sol.alpha0 = alphaForInviscidCL(sol, 0, 0));
+  let lo = Math.min(alpha, a0) - 0.02, hi = Math.max(alpha, a0) + 0.02;
+  let flo = resid(lo), fhi = resid(hi), ae = alpha;
+  if (flo * fhi > 0) { ae = alpha; resid(ae); }
+  else {
+    let side = 0;
+    for (let k = 0; k < 40; k++) {
+      ae = (lo * fhi - hi * flo) / (fhi - flo);
+      if (!(ae > lo && ae < hi)) ae = 0.5 * (lo + hi);
+      const f = resid(ae);
+      if (Math.abs(f) < 2e-5 || hi - lo < 1e-6) { conv = true; break; }
+      if (f * fhi > 0) { hi = ae; fhi = f; if (side === 1) flo *= 0.5; side = 1; }
+      else { lo = ae; flo = f; if (side === -1) fhi *= 0.5; side = -1; }
+    }
+  }
+  const CLv = (inv.CL + dcl) * K;
+  const vt = surfaceVt(sol, ae);
+  const cp = new Float64Array(sol.N), cpInv = inv.cp;
+  for (let i = 0; i < sol.N; i++) cp[i] = 1 - vt[i] * vt[i];
+  for (const side of [bl.up, bl.lo]) for (let m = 1; m < side.s.length; m++) cp[side.idx[m]] = 1 - side.ue[m] * side.ue[m];
+  for (const side of [bl.up, bl.lo]) {
+    if (!side.sep) continue;
+    const ms = side.sep.m, cps = 1 - side.ue[Math.max(ms - 1, 1)] ** 2;
+    for (let m = ms; m < side.s.length; m++) cp[side.idx[m]] = cps;
+  }
+  const fcp = integrateCp(sol, cp, ae);
+  const aEff = alpha - a0;
+  const Nn = Math.abs((inv.CL + dcl) / Math.max(Math.cos(aEff), 0.2));
+  const cdSep = P.ksep * (1 - K) * Nn * Math.abs(Math.sin(aEff));
+  const CDf = bl.up.cdf + bl.lo.cdf;
+  const CDbl = bl.up.cdSY + bl.lo.cdSY;
+  const CD = Math.max(CDbl + cdSep, CDf + 1e-5);
+  return {
+    CL: CLv, CD, CDf, CDp: CD - CDf, CM: fcp.CM + dcm, alphaEff: ae, alpha0: a0,
+    cp, cpInv, CLinv: inv.CL, CMinv: inv.CM, bl, converged: conv, iterations: it,
+    xtrU: bl.up.tr ? bl.up.tr.x : 1, xtrL: bl.lo.tr ? bl.lo.tr.x : 1,
+    sepU: bl.up.sep ? bl.up.sep.x : null, sepL: bl.lo.sep ? bl.lo.sep.x : null, K
+  };
+}
+
+function nacaContourParams(m, p, t) {
+  return contourFromCamberThickness(camber4(m, p), t, 240, true);
+}
+const api = { nacaContourParams, DEFAULTS, closeTE, parseNaca, nacaContour, parseDat, normalizeContour, applyFlap, surfaceYAt, repanel, buildSolver, inviscid, viscous,
+  surfaceVt, velocityAt, traceStreamlines, insideBody, alphaForInviscidCL, boundaryLayer, integrateCp };
+if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Foil = api;
+})(this);
+
+</script>
+<script>
+(function () {
+'use strict';
+const F = window.Foil;
+const D2R = Math.PI / 180;
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => Array.from(document.querySelectorAll(s));
+const mqReduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+
+/* ======================= State ======================= */
+const state = {
+  source: 'naca', code: '4412', loaded: null, loadedName: '', loadedFile: 'airfoil.dat',
+  nPanels: 160, flap: { on: false, x: 0.8, deg: 15 },
+  viscous: false, Re: 1e6, Ncrit: 9, xtrU: 1, xtrL: 1,
+  alpha: 5,
+  ov: { streamlines: true, particles: !mqReduce.matches, arrows: false, bl: false, panels: false },
+  tab: 'cp', blVar: 'thick', shapeVar: 'camber', shape: null, polarView: 'CLa',
+  polars: [], colorIdx: 0
+};
+let geom = null, result = null, geomVersion = 0;
+const view = { cx: 0.5, cy: 0, span: 2.15 };
+
+/* ======================= Helpers ======================= */
+const MINUS = '\u2212';
+function fmt(v, d) {
+  if (v == null || !isFinite(v)) return '—';
+  const s = Math.abs(v) < 0.5 * Math.pow(10, -d) ? (0).toFixed(d) : v.toFixed(d);
+  return s.replace('-', MINUS);
+}
+const SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+function fmtRe(re) {
+  const e = Math.floor(Math.log10(re)), m = re / Math.pow(10, e);
+  const ms = Math.abs(m - Math.round(m)) < 1e-6 ? String(Math.round(m)) : m.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+  return ms + '×10' + String(e).split('').map(c => SUP[c]).join('');
+}
+function fmtCD(v) { if (v == null || !isFinite(v)) return '—'; return v < 0.01 ? fmt(v, 5) : v < 0.1 ? fmt(v, 4) : fmt(v, 3); }
+function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'aerofoil'; }
+function aTag(a) { return 'a' + String(Math.round(a * 100) / 100).replace('-', 'm').replace('.', 'p'); }
+const nextFrame = () => new Promise(r => setTimeout(r, 0));
+let toastTimer = 0;
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+/* ======================= Theme tokens ======================= */
+let T = {};
+function readTokens() {
+  const cs = getComputedStyle(document.documentElement);
+  const g = (n) => cs.getPropertyValue(n).trim();
+  T = {
+    paper: g('--paper'), surface: g('--surface'), ink: g('--ink'), ink2: g('--ink-2'), ink3: g('--ink-3'),
+    rule: g('--rule'), rule2: g('--rule-2'), suction: g('--suction'), pressure: g('--pressure'), stream: g('--stream'),
+    smoke: g('--smoke'), airfoil: g('--airfoil'), sepFill: g('--sep-fill'),
+    series: [1, 2, 3, 4, 5, 6].map(i => g('--series-' + i)), fontUi: g('--font-ui'), fontNum: g('--font-num')
+  };
+}
+
+/* ======================= Canvas helpers ======================= */
+function fit(cv) {
+  const r = cv.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w: r.width, h: r.height, dpr };
+}
+
+/* ======================= Geometry & analysis ======================= */
+function showGeoErr(msg) { $('#geoErr').textContent = msg || ''; }
+function displayName() {
+  if (!geom) return '';
+  return geom.name + (state.flap.on && state.flap.deg ? ', flap ' + fmt(state.flap.deg, 0) + '°' : '');
+}
+function buildGeometry() {
+  let c, name;
+  if (state.source === 'naca') {
+    c = F.nacaContour(state.code);
+    if (c.error) { showGeoErr(c.error); return false; }
+    name = c.name;
+  } else {
+    if (!state.loaded) { showGeoErr('Paste or open coordinates first.'); return false; }
+    c = state.loaded; name = state.loadedName;
+  }
+  let hinge = null;
+  if (state.flap.on && state.flap.deg) { const f = F.applyFlap(c, state.flap.x, state.flap.deg); hinge = f.hinge; c = f; }
+  try {
+    const p = F.repanel(c.x, c.y, state.nPanels);
+    const sol = F.buildSolver(p.x, p.y);
+    for (let i = 0; i < sol.N; i++) if (!isFinite(sol.vt0[i]) || !isFinite(sol.vt1[i])) throw new Error('nan');
+    geom = { c, p, sol, name, hinge };
+    geomVersion++;
+  } catch (e) {
+    showGeoErr('These coordinates could not be split into panels. Check that they trace one closed aerofoil outline.');
+    return false;
+  }
+  showGeoErr('');
+  return true;
+}
+function flowOpts() { return { Re: state.Re, Ncrit: state.Ncrit, xtrU: state.xtrU, xtrL: state.xtrL }; }
+function evaluate(aDeg, sol) {
+  sol = sol || geom.sol;
+  const a = aDeg * D2R;
+  if (!state.viscous) {
+    const r = F.inviscid(sol, a);
+    return { mode: 'inv', alpha: aDeg, CL: r.CL, CD: null, CM: r.CM, cp: r.cp, cpInv: r.cp, vt: r.vt, aFlow: a };
+  }
+  const v = F.viscous(sol, a, flowOpts());
+  v.mode = 'visc'; v.alpha = aDeg; v.aFlow = v.alphaEff;
+  return v;
+}
+function stagnationX(sol, vt) {
+  let k = -1, best = 1e9;
+  for (let i = 0; i < sol.N - 1; i++) if (vt[i] < 0 && vt[i + 1] >= 0 && Math.abs(i - sol.iLE) < best) { best = Math.abs(i - sol.iLE); k = i; }
+  if (k < 0) return null;
+  const f = -vt[k] / (vt[k + 1] - vt[k]);
+  return { x: sol.xm[k] + f * (sol.xm[k + 1] - sol.xm[k]), y: sol.ym[k] + f * (sol.ym[k + 1] - sol.ym[k]), lower: k < sol.iLE - 1 };
+}
+function surfaces(sol, arr) {
+  const up = [], lo = [];
+  for (let i = 0; i < sol.N; i++) (i >= sol.iLE ? up : lo).push([sol.xm[i], arr[i], i]);
+  lo.reverse();
+  return { up, lo };
+}
+
+/* ======================= Recompute pipeline ======================= */
+function recompute(level) {
+  if (level === 'geom') {
+    if (!buildGeometry()) { renderAll(); return; }
+  }
+  if (!geom) return;
+  result = evaluate(state.alpha);
+  renderAll();
+}
+function renderAll() {
+  $('#barName').textContent = displayName() || '—';
+  renderReadout();
+  renderStatic();
+  requestStream();
+  renderPlot();
+  renderXfoil();
+}
+
+/* ======================= Streamlines ======================= */
+let stream = null, streamKey = '', streamTimer = 0, lastStream = 0;
+function wantStream() { return state.ov.streamlines || state.ov.particles; }
+function streamParams() {
+  const cv = $('#stage'), r = cv.getBoundingClientRect();
+  const aspect = Math.max(r.width / Math.max(r.height, 1), 0.6);
+  const vh = view.span / aspect;
+  const a = result ? result.aFlow : 0;
+  const dt = Math.max(0.0015, Math.min(0.006, 0.006 * view.span / 2.15));
+  return {
+    n: 29, span: vh * 1.35 + 0.1, dt, maxSteps: Math.min(3200, Math.ceil(Math.max(5.2, view.span * 2.4) / dt)),
+    D: Math.max(1.6, view.span * 0.65),
+    jitter: view.cy * Math.cos(a) - (view.cx - 0.5) * Math.sin(a),
+    box: [view.cx - view.span, view.cx + view.span * 0.7 + 0.2, view.cy - vh, view.cy + vh]
+  };
+}
+function computeStream() {
+  if (!geom || !result || !wantStream()) return;
+  const P = streamParams();
+  const key = geomVersion + '|' + result.aFlow.toFixed(5) + '|' + view.span.toFixed(3) + '|' + view.cx.toFixed(3) + '|' + view.cy.toFixed(3) + '|' + P.span.toFixed(2);
+  if (key === streamKey) return;
+  stream = { lines: F.traceStreamlines(geom.sol, result.aFlow, P), dt: P.dt, sol: geom.sol };
+  streamKey = key; lastStream = performance.now();
+  renderStatic();
+}
+function requestStream() {
+  if (!wantStream()) return;
+  clearTimeout(streamTimer);
+  const since = performance.now() - lastStream;
+  if (since > 170) streamTimer = setTimeout(computeStream, 0);
+  else streamTimer = setTimeout(computeStream, 180 - since);
+}
+
+/* ======================= Stage drawing ======================= */
+const stageCv = $('#stage');
+const statCv = document.createElement('canvas');
+let stageDims = { w: 1, h: 1, dpr: 1 };
+function w2s(x, y) {
+  const s = stageDims.w / view.span;
+  return [stageDims.w / 2 + (x - view.cx) * s, stageDims.h / 2 - (y - view.cy) * s];
+}
+function renderStatic() {
+  const f = fit(stageCv);
+  stageDims = { w: f.w, h: f.h, dpr: f.dpr };
+  statCv.width = stageCv.width; statCv.height = stageCv.height;
+  const ctx = statCv.getContext('2d');
+  ctx.setTransform(f.dpr, 0, 0, f.dpr, 0, 0);
+  ctx.fillStyle = T.paper; ctx.fillRect(0, 0, f.w, f.h);
+  if (!geom) { drawFrame(); return; }
+  const sol = geom.sol, sc = f.w / view.span;
+
+  // chord reference
+  ctx.save(); ctx.strokeStyle = T.rule; ctx.lineWidth = 1; ctx.setLineDash([4, 5]);
+  let p0 = w2s(-0.6, 0), p1 = w2s(1.6, 0); ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke(); ctx.restore();
+
+  // streamlines
+  if (state.ov.streamlines && stream && stream.sol === sol) {
+    ctx.strokeStyle = T.stream; ctx.lineWidth = 1; ctx.globalAlpha = 0.95;
+    for (const L of stream.lines) {
+      ctx.beginPath();
+      for (let k = 0; k < L.length; k += 2) { const q = w2s(L[k], L[k + 1]); if (k === 0) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]); }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // separated zone
+  if (result && result.mode === 'visc') {
+    for (const side of [result.bl.up, result.bl.lo]) {
+      if (!side.sep) continue;
+      const pts = [], off = [];
+      for (let m = side.sep.m; m < side.s.length; m++) {
+        const j = side.idx[m]; if (j < 0) continue;
+        const nx = -sol.sn[j], ny = sol.cs[j];
+        const h = Math.max(side.dstar[m] * 5, 0.32 * (side.s[m] - side.sep.s));
+        pts.push([side.x[m], side.y[m]]); off.push([side.x[m] + nx * h, side.y[m] + ny * h]);
+      }
+      if (pts.length > 1) {
+        ctx.beginPath();
+        let q = w2s(side.sep.x, side.sep.y); ctx.moveTo(q[0], q[1]);
+        for (const p of off) { q = w2s(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
+        for (let k = pts.length - 1; k >= 0; k--) { q = w2s(pts[k][0], pts[k][1]); ctx.lineTo(q[0], q[1]); }
+        ctx.closePath(); ctx.fillStyle = T.sepFill; ctx.fill();
+        ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = T.pressure; ctx.lineWidth = 1;
+        ctx.beginPath(); q = w2s(side.sep.x, side.sep.y); ctx.moveTo(q[0], q[1]);
+        for (const p of off) { q = w2s(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
+        ctx.stroke(); ctx.restore();
+      }
+    }
+  }
+
+  // aerofoil
+  ctx.beginPath();
+  for (let k = 0; k < sol.X.length; k++) { const q = w2s(sol.X[k], sol.Y[k]); if (k === 0) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]); }
+  ctx.closePath(); ctx.fillStyle = T.airfoil; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = T.airfoil; ctx.stroke();
+
+  // panels
+  if (state.ov.panels) {
+    ctx.strokeStyle = T.paper; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let k = 0; k < sol.X.length; k++) { const q = w2s(sol.X[k], sol.Y[k]); if (k === 0) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]); }
+    ctx.stroke();
+    ctx.fillStyle = T.suction;
+    const r = Math.max(1.4, Math.min(3, sc / 400));
+    for (let k = 0; k < sol.X.length; k++) { const q = w2s(sol.X[k], sol.Y[k]); ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 7); ctx.fill(); }
+  }
+
+  // pressure arrows
+  if (state.ov.arrows && result) {
+    const stepI = sol.N > 200 ? 2 : 1, kL = 0.075;
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < sol.N; i += stepI) {
+      const cp = result.cp[i]; if (!isFinite(cp)) continue;
+      const nx = -sol.sn[i], ny = sol.cs[i], L = Math.min(Math.abs(cp) * kL, 0.4);
+      if (L * sc < 2) continue;
+      const a = [sol.xm[i], sol.ym[i]], b = [sol.xm[i] + nx * L, sol.ym[i] + ny * L];
+      const from = cp < 0 ? a : b, to = cp < 0 ? b : a;
+      const A = w2s(from[0], from[1]), B = w2s(to[0], to[1]);
+      ctx.strokeStyle = cp < 0 ? T.suction : T.pressure; ctx.fillStyle = ctx.strokeStyle;
+      ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke();
+      const ang = Math.atan2(B[1] - A[1], B[0] - A[0]), hs = 4;
+      ctx.beginPath(); ctx.moveTo(B[0], B[1]);
+      ctx.lineTo(B[0] - hs * Math.cos(ang - 0.45), B[1] - hs * Math.sin(ang - 0.45));
+      ctx.lineTo(B[0] - hs * Math.cos(ang + 0.45), B[1] - hs * Math.sin(ang + 0.45));
+      ctx.closePath(); ctx.fill();
+    }
+  }
+
+  // boundary layer
+  if (state.ov.bl && result && result.mode === 'visc') {
+    const sides = [[result.bl.up, T.suction], [result.bl.lo, T.pressure]];
+    for (const [side, col] of sides) {
+      ctx.strokeStyle = col; ctx.lineWidth = 1.5;
+      let started = false, dashed = false;
+      ctx.beginPath();
+      for (let m = 1; m < side.s.length; m++) {
+        const j = side.idx[m]; if (j < 0) continue;
+        const isSep = side.sep && m >= side.sep.m;
+        if (isSep && !dashed) { ctx.stroke(); ctx.setLineDash([4, 3]); ctx.beginPath(); started = false; dashed = true; }
+        const d = side.dstar[m] * 5, q = w2s(side.x[m] - sol.sn[j] * d, side.y[m] + sol.cs[j] * d);
+        if (!started) { ctx.moveTo(q[0], q[1]); started = true; } else ctx.lineTo(q[0], q[1]);
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+      if (side.tr) {
+        const q = w2s(side.tr.x, side.tr.y); ctx.fillStyle = T.paper; ctx.strokeStyle = col; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(q[0], q[1] - 6); ctx.lineTo(q[0] + 5, q[1]); ctx.lineTo(q[0], q[1] + 6); ctx.lineTo(q[0] - 5, q[1]); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      if (side.sep) {
+        const q = w2s(side.sep.x, side.sep.y); ctx.strokeStyle = T.pressure; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(q[0] - 5, q[1] - 5); ctx.lineTo(q[0] + 5, q[1] + 5); ctx.moveTo(q[0] + 5, q[1] - 5); ctx.lineTo(q[0] - 5, q[1] + 5); ctx.stroke();
+      }
+    }
+  }
+  // stagnation point
+  if (result && (state.ov.bl || state.ov.arrows)) {
+    const st = result.mode === 'visc' ? { x: result.bl.stag[0], y: result.bl.stag[1] } : stagnationX(sol, result.vt);
+    if (st) { const q = w2s(st.x, st.y); ctx.fillStyle = T.pressure; ctx.strokeStyle = T.paper; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(q[0], q[1], 4, 0, 7); ctx.fill(); ctx.stroke(); }
+  }
+
+  // hinge
+  if (geom.hinge) {
+    const q = w2s(geom.hinge[0], geom.hinge[1]);
+    ctx.strokeStyle = T.paper; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(q[0], q[1], 3.5, 0, 7); ctx.stroke();
+  }
+
+  // free-stream indicator
+  if (result) {
+    const a = state.alpha * D2R, x0 = 22, y0 = 30, L = 46;
+    ctx.strokeStyle = T.ink2; ctx.fillStyle = T.ink2; ctx.lineWidth = 1.6;
+    const x1 = x0 + L * Math.cos(a), y1 = y0 - L * Math.sin(a);
+    const ys = y0 + 0.5 * L * Math.sin(a);
+    ctx.beginPath(); ctx.moveTo(x0, ys); ctx.lineTo(x1, ys - L * Math.sin(a)); ctx.stroke();
+    const ang = Math.atan2(-Math.sin(a), Math.cos(a));
+    const hx = x1, hy = ys - L * Math.sin(a);
+    ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx - 7 * Math.cos(ang - 0.4), hy - 7 * Math.sin(ang - 0.4)); ctx.lineTo(hx - 7 * Math.cos(ang + 0.4), hy - 7 * Math.sin(ang + 0.4)); ctx.closePath(); ctx.fill();
+    ctx.font = '13px ' + T.fontUi; ctx.textBaseline = 'middle';
+    ctx.fillText('Free stream', x1 + 8, hy);
+  }
+  updateLegend();
+  drawFrame();
+}
+function updateLegend() {
+  const parts = [];
+  if (state.ov.arrows) parts.push(`<span><i style="background:${T.suction}"></i>suction</span>`, `<span><i style="background:${T.pressure}"></i>pressure</span>`);
+  if (state.ov.bl && result && result.mode === 'visc') parts.push('<span>displacement thickness ×5, ◇ transition, ✕ separation</span>');
+  else if (state.ov.bl) parts.push('<span>boundary layer needs viscous mode</span>');
+  if (result && result.mode === 'visc' && (result.sepU != null || result.sepL != null)) parts.push(`<span><i style="background:${T.pressure};opacity:.5"></i>separated flow (sketch)</span>`);
+  if (Math.abs(view.span - 2.15) > 1e-6 || view.cx !== 0.5 || view.cy !== 0) parts.push('<span>drag to pan</span>');
+  $('#stageLegend').innerHTML = parts.join('');
+}
+
+/* ======================= Smoke animation ======================= */
+let animPhase = 0, rafId = 0, stageVisible = true;
+function drawFrame() {
+  const ctx = stageCv.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(statCv, 0, 0);
+  if (!state.ov.particles || !stream || !geom || stream.sol !== geom.sol) return;
+  ctx.setTransform(stageDims.dpr, 0, 0, stageDims.dpr, 0, 0);
+  const lines = stream.lines, P = Math.max(20, Math.round(0.38 / stream.dt));
+  const ph = Math.floor(animPhase) % P;
+  let maxLen = 0; for (const L of lines) maxLen = Math.max(maxLen, L.length / 2);
+  ctx.strokeStyle = T.smoke; ctx.fillStyle = T.smoke; ctx.lineWidth = 1.4;
+  for (let idx = ph; idx < maxLen; idx += P) {
+    ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    let prev = null;
+    for (const L of lines) {
+      const k = idx * 2;
+      if (k + 1 >= L.length) { prev = null; continue; }
+      const x = L[k], y = L[k + 1];
+      if (prev) {
+        const dx = x - prev[0], dy = y - prev[1];
+        const ok = dx * dx + dy * dy < 0.09 && !F.insideBody(geom.sol, 0.5 * (x + prev[0]), 0.5 * (y + prev[1]));
+        const q = w2s(x, y);
+        if (ok) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]);
+      } else { const q = w2s(x, y); ctx.moveTo(q[0], q[1]); }
+      prev = [x, y];
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 0.9;
+    for (const L of lines) {
+      const k = idx * 2; if (k + 1 >= L.length) continue;
+      const q = w2s(L[k], L[k + 1]); ctx.beginPath(); ctx.arc(q[0], q[1], 1.9, 0, 7); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+function tick() {
+  rafId = 0;
+  if (!state.ov.particles || !stageVisible || document.hidden) return;
+  if (stream) animPhase += 0.0105 / stream.dt;
+  drawFrame();
+  rafId = requestAnimationFrame(tick);
+}
+function ensureAnim() { if (!rafId && state.ov.particles && stageVisible && !document.hidden) rafId = requestAnimationFrame(tick); }
+
+/* ======================= Readout ======================= */
+function renderReadout() {
+  const r = result;
+  const set = (id, v, dim) => { const el = $(id); el.textContent = v; el.classList.toggle('dim', !!dim); };
+  if (!r) { ['#rCL', '#rCD', '#rCM', '#rLD'].forEach(i => set(i, '—', true)); $('#rStatus').textContent = 'Load an aerofoil to start.'; $('#rFacts').innerHTML = ''; return; }
+  set('#rCL', fmt(r.CL, 3));
+  set('#rCM', fmt(r.CM, 3));
+  const facts = [];
+  const st = $('#rStatus');
+  st.classList.remove('warn');
+  if (r.mode === 'inv') {
+    set('#rCD', '0', true); set('#rLD', '∞', true);
+    st.innerHTML = '<b>Ideal flow.</b> No viscosity, so no drag and no stall. Switch to viscous mode for drag, transition and separation.';
+    const sp = stagnationX(geom.sol, r.vt);
+    if (sp) facts.push(['Stagnation point', 'x/c = ' + fmt(sp.x, 4) + (sp.lower ? ' (lower)' : '')]);
+    let mi = 0; for (let i = 1; i < r.cp.length; i++) if (r.cp[i] < r.cp[mi]) mi = i;
+    facts.push(['Minimum C' + '\u209A', fmt(r.cp[mi], 3) + ' at x/c ' + fmt(geom.sol.xm[mi], 3)]);
+    const a0 = geom.sol.alpha0 != null ? geom.sol.alpha0 : (geom.sol.alpha0 = F.alphaForInviscidCL(geom.sol, 0, 0));
+    facts.push(['Zero-lift angle', fmt(a0 / D2R, 2) + '°']);
+  } else {
+    set('#rCD', fmtCD(r.CD)); set('#rLD', fmt(r.CL / r.CD, Math.abs(r.CL / r.CD) >= 100 ? 0 : 1));
+    const sepU = r.sepU, sepL = r.sepL;
+    if (sepU != null && sepU < 0.9) {
+      st.classList.add('warn');
+      st.innerHTML = `<b>Separated flow.</b> The upper-surface boundary layer leaves the surface at ${fmt(sepU * 100, 0)}% chord. Lift is ${fmt(100 * (1 - r.CL / r.CLinv), 0)}% below the ideal-flow value: the aerofoil is stalling.`;
+    } else if (sepL != null && sepL < 0.9) {
+      st.classList.add('warn');
+      st.innerHTML = `<b>Separated flow.</b> The lower-surface boundary layer leaves the surface at ${fmt(sepL * 100, 0)}% chord (negative stall).`;
+    } else if (sepU != null || sepL != null) {
+      st.innerHTML = '<b>Mostly attached flow.</b> A small region near the trailing edge has separated. Stall begins as this region grows forward.';
+    } else {
+      st.innerHTML = '<b>Attached flow.</b> The boundary layer follows the whole surface. Lift is a little below ideal flow because the boundary layer thickens toward the trailing edge.';
+    }
+    const why = (tr) => !tr ? 'stays laminar' : tr.reason === 'forced' ? 'trip' : tr.reason === 'bubble' ? 'at laminar separation' : 'natural';
+    facts.push(['Transition, upper', r.bl.up.tr ? 'x/c = ' + fmt(r.xtrU, 3) + ' (' + why(r.bl.up.tr) + ')' : why(null)]);
+    facts.push(['Transition, lower', r.bl.lo.tr ? 'x/c = ' + fmt(r.xtrL, 3) + ' (' + why(r.bl.lo.tr) + ')' : why(null)]);
+    facts.push(['Separation, upper', sepU == null ? 'none' : 'x/c = ' + fmt(sepU, 3)]);
+    if (sepL != null) facts.push(['Separation, lower', 'x/c = ' + fmt(sepL, 3)]);
+    facts.push(['Friction drag C\u1D05f', fmt(r.CDf, 5)]);
+    facts.push(['Pressure drag C\u1D05p', fmt(r.CDp, 5)]);
+    facts.push(['Ideal-flow C\u029F here', fmt(r.CLinv, 3)]);
+    facts.push(['Reynolds number', fmtRe(state.Re)]);
+  }
+  $('#rFacts').innerHTML = facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+}
+
+/* ======================= XFOIL equivalent ======================= */
+function renderXfoil() {
+  const L = [];
+  if (state.source === 'naca') L.push('NACA ' + state.code);
+  else L.push('LOAD ' + state.loadedFile);
+  if (state.flap.on && state.flap.deg && geom && geom.hinge) {
+    L.push('GDES', `FLAP ${state.flap.x.toFixed(2)} ${geom.hinge[1].toFixed(4)} ${state.flap.deg}`, 'EXEC', '(Enter to leave GDES)');
+  }
+  L.push('PPAR', 'N ' + state.nPanels, '(Enter twice)');
+  L.push('OPER');
+  if (state.viscous) {
+    L.push('VISC ' + Math.round(state.Re));
+    if (state.Ncrit !== 9 || state.xtrU < 1 || state.xtrL < 1) {
+      L.push('VPAR');
+      if (state.Ncrit !== 9) L.push('N ' + state.Ncrit);
+      if (state.xtrU < 1 || state.xtrL < 1) L.push('XTR ' + state.xtrU + ' ' + state.xtrL);
+      L.push('(Enter to leave VPAR)');
+    }
+  }
+  L.push('ALFA ' + state.alpha);
+  $('#xfScript').textContent = L.join('\n');
+}
+
+/* ======================= Plotting engine ======================= */
+function niceStep(range, target) {
+  const raw = range / Math.max(target, 1), p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+  return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p;
+}
+function autoRange(vals, fixedMin, fixedMax, nT) {
+  let lo = Infinity, hi = -Infinity;
+  for (const v of vals) if (isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  if (fixedMin != null) lo = Math.min(lo, fixedMin);
+  if (fixedMax != null) hi = Math.max(hi, fixedMax);
+  if (!isFinite(lo)) { lo = 0; hi = 1; }
+  if (hi - lo < 1e-9) { const c = lo; lo = c - (Math.abs(c) * 0.5 || 0.5); hi = c + (Math.abs(c) * 0.5 || 0.5); }
+  const step = niceStep(hi - lo, nT);
+  return { min: Math.floor(lo / step + 1e-9) * step, max: Math.ceil(hi / step - 1e-9) * step, step };
+}
+function tickFmt(v, step) {
+  const d = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+  return fmt(v, Math.min(d, 6));
+}
+function plot(ctx, R, cfg) {
+  const m = { l: 54, r: 14, t: cfg.title ? 26 : 12, b: 38 };
+  const xs = [], ys = [];
+  for (const s of cfg.series) { for (const v of s.x) xs.push(v); for (const v of s.y) ys.push(v); }
+  for (const k of cfg.marks || []) { xs.push(k.x); ys.push(k.y); }
+  const ph = Math.max(10, R.h - m.t - m.b);
+  const Y = cfg.yr || autoRange(ys, cfg.yMin, cfg.yMax, Math.max(3, Math.round(ph / 55)));
+  ctx.font = '12px ' + T.fontUi;
+  let tw = 0;
+  for (let v = Y.min; v <= Y.max + Y.step * 1e-6; v += Y.step) tw = Math.max(tw, ctx.measureText(tickFmt(v, Y.step)).width);
+  m.l = Math.ceil(tw) + 34;
+  const P = { x: R.x + m.l, y: R.y + m.t, w: Math.max(10, R.w - m.l - m.r), h: ph };
+  const X = cfg.xr || autoRange(xs, cfg.xMin, cfg.xMax, Math.max(3, Math.round(P.w / 90)));
+  const sx = v => P.x + (v - X.min) / (X.max - X.min) * P.w;
+  const sy = v => cfg.invertY ? P.y + (v - Y.min) / (Y.max - Y.min) * P.h : P.y + P.h - (v - Y.min) / (Y.max - Y.min) * P.h;
+  ctx.font = '12px ' + T.fontUi; ctx.lineWidth = 1;
+  // grid
+  ctx.strokeStyle = T.rule2; ctx.fillStyle = T.ink3;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let v = X.min; v <= X.max + X.step * 1e-6; v += X.step) {
+    const px = Math.round(sx(v)) + 0.5; ctx.beginPath(); ctx.moveTo(px, P.y); ctx.lineTo(px, P.y + P.h); ctx.stroke();
+    ctx.fillText(tickFmt(v, X.step), px, P.y + P.h + 6);
+  }
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let v = Y.min; v <= Y.max + Y.step * 1e-6; v += Y.step) {
+    const py = Math.round(sy(v)) + 0.5; ctx.beginPath(); ctx.moveTo(P.x, py); ctx.lineTo(P.x + P.w, py); ctx.stroke();
+    ctx.fillText(tickFmt(v, Y.step), P.x - 7, py);
+  }
+  // zero lines
+  ctx.strokeStyle = T.rule;
+  if (Y.min < 0 && Y.max > 0) { const py = Math.round(sy(0)) + 0.5; ctx.beginPath(); ctx.moveTo(P.x, py); ctx.lineTo(P.x + P.w, py); ctx.stroke(); }
+  if (X.min < 0 && X.max > 0) { const px = Math.round(sx(0)) + 0.5; ctx.beginPath(); ctx.moveTo(px, P.y); ctx.lineTo(px, P.y + P.h); ctx.stroke(); }
+  ctx.strokeRect(P.x + 0.5, P.y + 0.5, P.w, P.h);
+  // labels
+  ctx.fillStyle = T.ink2; ctx.font = '13px ' + T.fontUi;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(cfg.xLabel || '', P.x + P.w / 2, R.y + R.h - 2);
+  ctx.save(); ctx.translate(R.x + 13, P.y + P.h / 2); ctx.rotate(-Math.PI / 2); ctx.textBaseline = 'middle'; ctx.fillText(cfg.yLabel || '', 0, 0); ctx.restore();
+  if (cfg.title) { ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = T.ink; ctx.font = '600 13px ' + T.fontUi; ctx.fillText(cfg.title, P.x, R.y + 17); }
+  // series
+  ctx.save(); ctx.beginPath(); ctx.rect(P.x, P.y, P.w, P.h); ctx.clip();
+  for (const s of cfg.series) {
+    ctx.strokeStyle = s.color; ctx.fillStyle = s.color; ctx.lineWidth = s.width || 1.8; ctx.setLineDash(s.dash || []);
+    ctx.beginPath(); let pen = false;
+    for (let i = 0; i < s.x.length; i++) {
+      if (!isFinite(s.x[i]) || !isFinite(s.y[i])) { pen = false; continue; }
+      const px = sx(s.x[i]), py = sy(s.y[i]);
+      if (!pen) { ctx.moveTo(px, py); pen = true; } else ctx.lineTo(px, py);
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+    if (s.dots) for (let i = 0; i < s.x.length; i++) { if (!isFinite(s.x[i]) || !isFinite(s.y[i])) continue; ctx.beginPath(); ctx.arc(sx(s.x[i]), sy(s.y[i]), s.dots, 0, 7); ctx.fill(); }
+  }
+  for (const k of cfg.vlines || []) { ctx.strokeStyle = k.color; ctx.setLineDash([4, 4]); ctx.lineWidth = 1; const px = Math.round(sx(k.x)) + 0.5; ctx.beginPath(); ctx.moveTo(px, P.y); ctx.lineTo(px, P.y + P.h); ctx.stroke(); ctx.setLineDash([]); }
+  for (const k of cfg.hlines || []) { ctx.strokeStyle = k.color; ctx.setLineDash([4, 4]); ctx.lineWidth = 1; const py = Math.round(sy(k.y)) + 0.5; ctx.beginPath(); ctx.moveTo(P.x, py); ctx.lineTo(P.x + P.w, py); ctx.stroke(); ctx.setLineDash([]); }
+  for (const k of cfg.marks || []) { if (!isFinite(k.x) || !isFinite(k.y)) continue; ctx.strokeStyle = k.color; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx(k.x), sy(k.y), 5.5, 0, 7); ctx.stroke(); }
+  ctx.restore();
+  if (cfg.note) { ctx.fillStyle = T.ink3; ctx.font = '13px ' + T.fontUi; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(cfg.note, P.x + P.w / 2, P.y + P.h / 2); }
+  if (cfg.legend) {
+    ctx.font = '12.5px ' + T.fontUi; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    let y = P.y + 14; const x = P.x + P.w - 10;
+    const wMax = Math.max(...cfg.legend.map(l => ctx.measureText(l.label).width)) + 30;
+    for (const l of cfg.legend) {
+      const lx = x - wMax;
+      ctx.strokeStyle = l.color; ctx.lineWidth = 2; ctx.setLineDash(l.dash || []); ctx.beginPath(); ctx.moveTo(lx, y); ctx.lineTo(lx + 20, y); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = T.ink2; ctx.fillText(l.label, lx + 26, y); y += 18;
+    }
+  }
+  return { P, X, Y, sx, sy };
+}
+
+/* ======================= Plot tabs ======================= */
+const plotCv = $('#plot');
+function setEmpty(html) { const e = $('#plotEmpty'); if (html) { e.innerHTML = html; e.hidden = false; } else { e.hidden = true; e.innerHTML = ''; } }
+function renderPlotTools() {
+  const t = $('#plotTools');
+  const save = '<span class="spacer"></span><button type="button" class="btn small" data-act="png">Save image</button>';
+  if (state.tab === 'cp') {
+    t.innerHTML = '<span class="note" style="margin:0">C<sub>p</sub> is plotted negative-up, as in XFOIL: the upper curve is suction on top of the aerofoil.</span>' + save.replace('<span class="spacer"></span>', '<span class="spacer"></span><button type="button" class="btn small" data-act="cpcsv">Save C<sub>p</sub> data (CSV)</button>');
+  } else if (state.tab === 'polar') {
+    const narrow = plotCv.getBoundingClientRect().width < 640;
+    t.innerHTML = (narrow ? `<label class="note" style="margin:0">Show <select id="polarView"><option value="CLa">C<sub>L</sub> vs α</option><option value="CLCD">C<sub>L</sub> vs C<sub>D</sub></option><option value="CDa">C<sub>D</sub> vs α</option><option value="CMa">C<sub>M</sub> vs α</option></select></label>` : '<span class="note" style="margin:0">Each sweep is stored so you can compare aerofoils, Reynolds numbers and flap settings.</span>') + save;
+    const sel = $('#polarView'); if (sel) { sel.value = state.polarView; sel.onchange = () => { state.polarView = sel.value; renderPlot(); }; }
+  } else if (state.tab === 'bl') {
+    const opts = [['thick', 'Thickness δ*, θ'], ['H', 'Shape factor H'], ['cf', 'Skin friction'], ['N', 'Amplification N'], ['ue', 'Edge velocity']];
+    t.innerHTML = '<div class="seg" role="group" aria-label="Boundary layer variable">' + opts.map(([k, l]) => `<button type="button" data-bl="${k}" aria-pressed="${state.blVar === k}">${l}</button>`).join('') + '</div>' + save.replace('<span class="spacer"></span>', '<span class="spacer"></span><button type="button" class="btn small" data-act="blcsv">Save data (CSV)</button>');
+    $$('[data-bl]').forEach(b => b.onclick = () => { state.blVar = b.dataset.bl; renderPlotTools(); renderPlot(); });
+  } else if (state.tab === 'shape') {
+    t.innerHTML = `<label class="note" style="margin:0">Vary <select id="shapeVar"><option value="camber">maximum camber</option><option value="pos">position of maximum camber</option><option value="thick">thickness</option></select></label><button type="button" class="btn primary small" id="runShape">Run study</button><span class="busy" id="shapeBusy"></span>` + save;
+    $('#shapeVar').value = state.shapeVar;
+    $('#shapeVar').onchange = () => { state.shapeVar = $('#shapeVar').value; };
+    $('#runShape').onclick = runShapeStudy;
+  }
+  t.querySelectorAll('[data-act]').forEach(b => b.onclick = () => plotAction(b.dataset.act));
+}
+function renderPlot() {
+  const f = fit(plotCv), ctx = f.ctx;
+  ctx.fillStyle = T.paper; ctx.fillRect(0, 0, f.w, f.h);
+  setEmpty(null);
+  if (!geom || !result) return;
+  if (state.tab === 'cp') drawCp(ctx, f);
+  else if (state.tab === 'polar') drawPolars(ctx, f);
+  else if (state.tab === 'bl') drawBL(ctx, f);
+  else drawShape(ctx, f);
+}
+function drawCp(ctx, f) {
+  const sol = geom.sol, r = result;
+  let ymin = Infinity, ymax = -Infinity;
+  for (let k = 0; k < sol.Y.length; k++) { ymin = Math.min(ymin, sol.Y[k]); ymax = Math.max(ymax, sol.Y[k]); }
+  const pwGuess = f.w - 68, need = (ymax - ymin) * pwGuess + 18;
+  const silH = Math.max(34, Math.min(need, f.h * 0.26));
+  const R = { x: 0, y: 0, w: f.w, h: f.h - silH };
+  const S = surfaces(sol, r.cp), series = [];
+  if (r.mode === 'visc') {
+    const Si = surfaces(sol, r.cpInv);
+    series.push({ x: Si.up.map(p => p[0]), y: Si.up.map(p => p[1]), color: T.suction, width: 1.2, dash: [5, 4] });
+    series.push({ x: Si.lo.map(p => p[0]), y: Si.lo.map(p => p[1]), color: T.pressure, width: 1.2, dash: [5, 4] });
+  }
+  series.push({ x: S.up.map(p => p[0]), y: S.up.map(p => p[1]), color: T.suction, width: 2.2 });
+  series.push({ x: S.lo.map(p => p[0]), y: S.lo.map(p => p[1]), color: T.pressure, width: 2.2 });
+  const allCp = series.flatMap(s => s.y);
+  let lo = Math.min(...allCp); lo = Math.max(lo, -12);
+  const Y = autoRange([lo, 1], null, null, Math.max(4, Math.round(R.h / 55)));
+  const legend = [{ label: 'Upper surface', color: T.suction }, { label: 'Lower surface', color: T.pressure }];
+  if (r.mode === 'visc') legend.push({ label: 'Ideal flow, same angle', color: T.ink3, dash: [5, 4] });
+  const title = f.w < 560 ? `${displayName()}   α ${fmt(state.alpha, 2)}°   C\u029F ${fmt(r.CL, 3)}`
+    : `${displayName()}    α = ${fmt(state.alpha, 2)}°    C\u029F = ${fmt(r.CL, 4)}` + (r.mode === 'visc' ? `    Re = ${fmtRe(state.Re)}` : '    ideal flow');
+  const g = plot(ctx, R, { series, xr: { min: 0, max: 1, step: 0.1 }, yr: Y, invertY: true, xLabel: 'x/c', yLabel: 'Pressure coefficient Cp', legend, title });
+  // silhouette (true shape where it fits, flattened otherwise)
+  const sY = Math.min(g.P.w, (silH - 14) / Math.max(ymax - ymin, 1e-3));
+  const top = R.h + 10;
+  ctx.beginPath();
+  for (let k = 0; k < sol.X.length; k++) { const px = g.sx(sol.X[k]), py = top + (ymax - sol.Y[k]) * sY; if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+  ctx.closePath(); ctx.fillStyle = T.airfoil; ctx.fill();
+}
+function polarSeries(key) {
+  const out = [];
+  state.polars.forEach(p => {
+    const pts = p.pts.filter(q => isFinite(q[key[0]]) && isFinite(q[key[1]]));
+    if (pts.length) out.push({ x: pts.map(q => q[key[0]]), y: pts.map(q => q[key[1]]), color: T.series[p.colorIdx % 6], width: 1.8, dots: 2.4 });
+  });
+  return out;
+}
+function drawPolars(ctx, f) {
+  if (!state.polars.length) {
+    setEmpty('<div><p>No polars yet. A sweep runs the aerofoil through a range of angles and plots lift, drag and moment, like XFOIL\'s ASEQ.</p><button type="button" class="btn primary" id="emptySweep">Run sweep from ' + fmt(+$('#swFrom').value, 0) + '° to ' + fmt(+$('#swTo').value, 0) + '°</button></div>');
+    $('#emptySweep').onclick = runSweep;
+    return;
+  }
+  const r = result;
+  const specs = {
+    CLa: { k: ['alpha', 'CL'], xl: 'Angle of attack α (°)', yl: 'Lift coefficient CL', mark: [r.alpha, r.CL] },
+    CLCD: { k: ['CD', 'CL'], xl: 'Drag coefficient CD', yl: 'Lift coefficient CL', mark: [r.CD, r.CL], xMin: 0 },
+    CDa: { k: ['alpha', 'CD'], xl: 'Angle of attack α (°)', yl: 'Drag coefficient CD', mark: [r.alpha, r.CD], yMin: 0 },
+    CMa: { k: ['alpha', 'CM'], xl: 'Angle of attack α (°)', yl: 'Moment coefficient CM', mark: [r.alpha, r.CM] }
+  };
+  const anyVisc = state.polars.some(p => p.viscous);
+  const draw = (key, R) => {
+    const sp = specs[key], series = polarSeries(sp.k);
+    const needsCD = sp.k.includes('CD');
+    const note = needsCD && !anyVisc ? 'Drag needs a viscous sweep' : null;
+    const marks = (sp.mark[0] != null && sp.mark[1] != null) ? [{ x: sp.mark[0], y: sp.mark[1], color: T.ink }] : [];
+    plot(ctx, R, { series: note ? [] : series, xLabel: sp.xl, yLabel: sp.yl, marks: note ? [] : marks, note, xMin: sp.xMin, yMin: sp.yMin });
+  };
+  if (f.w < 640) { draw(state.polarView, { x: 0, y: 0, w: f.w, h: f.h }); return; }
+  const hw = f.w / 2, hh = f.h / 2;
+  draw('CLa', { x: 0, y: 0, w: hw - 6, h: hh - 4 });
+  draw('CLCD', { x: hw + 6, y: 0, w: hw - 6, h: hh - 4 });
+  draw('CDa', { x: 0, y: hh + 4, w: hw - 6, h: hh - 4 });
+  draw('CMa', { x: hw + 6, y: hh + 4, w: hw - 6, h: hh - 4 });
+}
+function drawBL(ctx, f) {
+  const r = result;
+  if (r.mode !== 'visc') {
+    setEmpty('<div><p>The boundary layer exists only in viscous flow. Switch to viscous mode to see its thickness, shape factor, skin friction and transition.</p><button type="button" class="btn primary" id="emptyVisc">Switch to viscous</button></div>');
+    $('#emptyVisc').onclick = () => setMode(true);
+    return;
+  }
+  const v = state.blVar, sides = [[r.bl.up, T.suction, 'Upper surface'], [r.bl.lo, T.pressure, 'Lower surface']];
+  const series = [], legend = [];
+  const pick = (side) => {
+    const xs = [], a = [], b = [];
+    for (let m = 1; m < side.s.length; m++) {
+      xs.push(side.x[m]);
+      if (v === 'thick') { a.push(side.dstar[m]); b.push(side.theta[m]); }
+      else if (v === 'H') a.push(side.state[m] === 2 ? NaN : side.H[m]);
+      else if (v === 'cf') a.push(side.cf[m]);
+      else if (v === 'N') a.push(side.state[m] === 0 ? side.amp[m] : NaN);
+      else a.push(side.ue[m]);
+    }
+    return { xs, a, b };
+  };
+  for (const [side, col, lab] of sides) {
+    const d = pick(side);
+    series.push({ x: d.xs, y: d.a, color: col, width: 2 });
+    legend.push({ label: lab + (v === 'thick' ? ', δ*' : ''), color: col });
+    if (v === 'thick') { series.push({ x: d.xs, y: d.b, color: col, width: 1.4, dash: [5, 4] }); legend.push({ label: lab + ', θ', color: col, dash: [5, 4] }); }
+  }
+  const labels = { thick: 'Thickness / chord', H: 'Shape factor H = δ*/θ', cf: 'Skin friction Cf', N: 'Amplification N (ln of growth)', ue: 'Edge velocity Ue / V∞' };
+  const vlines = [];
+  if (r.bl.up.tr) vlines.push({ x: r.bl.up.tr.x, color: T.suction });
+  if (r.bl.lo.tr) vlines.push({ x: r.bl.lo.tr.x, color: T.pressure });
+  const hlines = v === 'N' ? [{ y: state.Ncrit, color: T.ink3 }] : [];
+  plot(ctx, { x: 0, y: 0, w: f.w, h: f.h }, {
+    series, xr: { min: 0, max: 1, step: 0.1 }, xLabel: 'x/c (dashed verticals mark transition)', yLabel: labels[v], legend, vlines, hlines,
+    yMin: v === 'N' ? 0 : (v === 'thick' || v === 'cf' ? 0 : null), yMax: v === 'N' ? state.Ncrit * 1.1 : null,
+    title: f.w < 560 ? `${displayName()}   α ${fmt(state.alpha, 2)}°` : `${displayName()}    α = ${fmt(state.alpha, 2)}°    Re = ${fmtRe(state.Re)}    Ncrit = ${state.Ncrit}`
+  });
+}
+function shapeSig() { return [state.code, state.flap.on, state.flap.x, state.flap.deg, state.viscous, state.Re, state.Ncrit, state.xtrU, state.xtrL, state.alpha, state.nPanels].join('|'); }
+function drawShape(ctx, f) {
+  const four = state.source === 'naca' && /^\d{4}$/.test(state.code);
+  if (!four) { setEmpty('<div><p>Shape studies vary the camber or thickness of a NACA 4-digit section, like FoilSim. Load one such as 2412 to use this tab.</p></div>'); return; }
+  const S = state.shape;
+  if (!S) { setEmpty('<div><p>See how lift changes with camber or thickness at the current angle and flow settings. Choose what to vary above, then run the study.</p></div>'); return; }
+  const half = S.viscous && f.w >= 640;
+  const R1 = half ? { x: 0, y: 0, w: f.w / 2 - 6, h: f.h } : { x: 0, y: 0, w: f.w, h: f.h };
+  const mark = S.current != null ? [{ x: S.current, color: T.ink3 }] : [];
+  const titleBase = `${S.label}, α = ${fmt(S.alpha, 2)}°` + (S.viscous ? `, Re = ${fmtRe(S.Re)}` : ', ideal flow');
+  plot(ctx, R1, { series: [{ x: S.xs, y: S.CL, color: T.series[0], width: 2, dots: 2.6 }], xLabel: S.xLabel, yLabel: 'Lift coefficient CL', vlines: mark, title: titleBase, yMin: Math.min(0, ...S.CL), yMax: Math.max(0, ...S.CL) });
+  if (half) plot(ctx, { x: f.w / 2 + 6, y: 0, w: f.w / 2 - 6, h: f.h }, { series: [{ x: S.xs, y: S.CD, color: T.series[1], width: 2, dots: 2.6 }], xLabel: S.xLabel, yLabel: 'Drag coefficient CD', vlines: mark, yMin: 0, title: 'Drag' });
+  if (S.sig !== shapeSig()) {
+    ctx.fillStyle = T.ink3; ctx.font = '12.5px ' + T.fontUi; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+    ctx.fillText('Settings have changed since this study. Run it again to update.', f.w - 16, 6);
+  }
+}
+
+/* ======================= Sweeps & studies ======================= */
+let busy = false;
+function setBusy(b) { busy = b; ['#runSweep', '#findCL'].forEach(s => $(s).disabled = b); const rs = $('#runShape'); if (rs) rs.disabled = b; }
+function polarLabel(plain) {
+  let s = displayName();
+  s += state.viscous ? ', Re ' + (plain ? Math.round(state.Re) : fmtRe(state.Re)) : ', ideal flow';
+  if (state.viscous && state.Ncrit !== 9) s += ', Ncrit ' + state.Ncrit;
+  if (state.viscous && (state.xtrU < 1 || state.xtrL < 1)) s += ', tripped';
+  return s;
+}
+async function runSweep() {
+  if (busy || !geom) return;
+  const a0 = parseFloat($('#swFrom').value), a1 = parseFloat($('#swTo').value), da = parseFloat($('#swStep').value);
+  const b = $('#sweepBusy');
+  if (!isFinite(a0) || !isFinite(a1) || !(da > 0) || a1 < a0) { b.textContent = 'Set From below To, and a positive step.'; return; }
+  const n = Math.floor((a1 - a0) / da + 1e-9) + 1;
+  if (n > 241) { b.textContent = 'That is ' + n + ' points. Use a larger step (240 points at most).'; return; }
+  setBusy(true);
+  const pts = [], sol = geom.sol;
+  for (let i = 0; i < n; i++) {
+    const a = Math.round((a0 + i * da) * 1e6) / 1e6, r = evaluate(a, sol);
+    pts.push({ alpha: a, CL: r.CL, CD: r.CD, CDf: r.CDf != null ? r.CDf : null, CDp: r.CDp != null ? r.CDp : null, CM: r.CM, xtrU: r.xtrU != null ? r.xtrU : null, xtrL: r.xtrL != null ? r.xtrL : null });
+    if (i % 5 === 4) { b.textContent = 'Running ' + (i + 1) + ' of ' + n + '…'; await nextFrame(); }
+  }
+  state.polars.push({ id: Date.now(), label: polarLabel(), csvLabel: polarLabel(true), colorIdx: state.colorIdx++, pts, viscous: state.viscous });
+  if (state.polars.length > 8) state.polars.shift();
+  b.textContent = 'Added ' + n + ' points.';
+  setBusy(false);
+  renderPolarList();
+  selectTab('polar');
+}
+function renderPolarList() {
+  const ul = $('#polarList');
+  ul.innerHTML = state.polars.map(p => `<li><span class="swatch" style="background:${T.series[p.colorIdx % 6]}"></span><span>${p.label}</span><button type="button" data-del="${p.id}" aria-label="Remove ${p.label}">Remove</button></li>`).join('');
+  ul.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { state.polars = state.polars.filter(p => String(p.id) !== b.dataset.del); renderPolarList(); renderPlot(); });
+  $('#polarActions').hidden = !state.polars.length;
+}
+async function runShapeStudy() {
+  if (busy) return;
+  const v = state.shapeVar;
+  const m = +state.code[0] / 100, p = +state.code[1] / 10, t = +state.code.slice(2) / 100;
+  let vals, label, cur, make;
+  if (v === 'camber') { vals = []; for (let c = 0; c <= 9.001; c += 0.5) vals.push(c); label = 'Maximum camber (% chord)'; cur = m * 100; make = c => [c / 100, p || 0.4, t]; }
+  else if (v === 'pos') {
+    if (m === 0) { $('#shapeBusy').textContent = 'Camber position has no effect on a symmetric section. Add camber first.'; return; }
+    vals = []; for (let q = 20; q <= 70.001; q += 5) vals.push(q); label = 'Position of maximum camber (% chord)'; cur = p * 100; make = q => [m, q / 100, t];
+  } else { vals = []; for (let q = 4; q <= 24.001; q += 1) vals.push(q); label = 'Thickness (% chord)'; cur = t * 100; make = q => [m, p, q / 100]; }
+  setBusy(true);
+  const CL = [], CD = [];
+  for (let i = 0; i < vals.length; i++) {
+    const [mm, pp, tt] = make(vals[i]);
+    let c = F.nacaContourParams(mm, pp, tt);
+    if (state.flap.on && state.flap.deg) c = F.applyFlap(c, state.flap.x, state.flap.deg);
+    const q = F.repanel(c.x, c.y, state.nPanels), sol = F.buildSolver(q.x, q.y);
+    const r = evaluate(state.alpha, sol);
+    CL.push(r.CL); CD.push(r.CD == null ? NaN : r.CD);
+    if (i % 3 === 2) { $('#shapeBusy').textContent = 'Running ' + (i + 1) + ' of ' + vals.length + '…'; await nextFrame(); }
+  }
+  state.shape = { xs: vals, CL, CD, xLabel: label, current: cur, alpha: state.alpha, viscous: state.viscous, Re: state.Re, label: 'NACA ' + state.code + ' family' + (state.flap.on && state.flap.deg ? ', flap ' + state.flap.deg + '°' : ''), sig: shapeSig(), varName: v };
+  setBusy(false);
+  const sb = $('#shapeBusy'); if (sb) sb.textContent = '';
+  renderPlot();
+}
+function findAlphaForCL() {
+  if (busy || !geom) return;
+  const target = parseFloat($('#inCL').value), note = $('#clNote');
+  if (!isFinite(target)) { note.textContent = 'Enter a lift coefficient, for example 1.0.'; return; }
+  const sol = geom.sol, pts = [];
+  for (let a = -10; a <= 25; a += 1) pts.push([a, evaluate(a, sol).CL]);
+  let br = null;
+  for (let i = 0; i < pts.length - 1; i++) { const f0 = pts[i][1] - target, f1 = pts[i + 1][1] - target; if (f0 === 0) { br = [pts[i], pts[i]]; break; } if (f0 * f1 < 0) { br = [pts[i], pts[i + 1]]; break; } }
+  if (!br) {
+    const mx = pts.reduce((a, b) => b[1] > a[1] ? b : a), mn = pts.reduce((a, b) => b[1] < a[1] ? b : a);
+    note.textContent = target > mx[1]
+      ? `C_L = ${fmt(target, 2)} is above this section's maximum here (about ${fmt(mx[1], 2)} at ${fmt(mx[0], 0)}°).`
+      : `C_L = ${fmt(target, 2)} is below this section's minimum here (about ${fmt(mn[1], 2)}).`;
+    return;
+  }
+  let [a0, f0] = [br[0][0], br[0][1] - target], [a1, f1] = [br[1][0], br[1][1] - target], a = a0;
+  for (let k = 0; k < 40 && a1 !== a0; k++) {
+    a = a0 - f0 * (a1 - a0) / (f1 - f0);
+    if (!(a > Math.min(a0, a1) && a < Math.max(a0, a1))) a = 0.5 * (a0 + a1);
+    const fa = evaluate(a, sol).CL - target;
+    if (Math.abs(fa) < 1e-5) break;
+    if (fa * f0 < 0) { a1 = a; f1 = fa; } else { a0 = a; f0 = fa; }
+  }
+  setAlpha(Math.round(a * 1000) / 1000);
+  note.textContent = `C_L = ${fmt(target, 3)} needs α = ${fmt(state.alpha, 3)}°.`;
+}
+
+/* ======================= Exports ======================= */
+let downloads = null;
+if (window.claude && typeof window.claude.use === 'function') {
+  try { window.claude.use('downloads').then(d => { downloads = d; }).catch(() => {}); } catch (e) { /* none */ }
+}
+async function offerFile(filename, data) {
+  if (downloads) {
+    try { await downloads.save({ filename, data }); toast('Saved ' + filename); return; }
+    catch (e) {
+      const code = e && e.code;
+      if (code === 'declined') return;
+      if (code === 'rate_limited') { toast('A save prompt is already open.'); return; }
+      if (!['unavailable', 'not_granted', 'capability_disabled', 'capability_removed'].includes(code)) { toast('Could not save: ' + ((e && e.message) || code)); return; }
+      downloads = null;
+    }
+  }
+  if (!window.claude) {
+    const blob = data instanceof Blob ? data : new Blob([data], { type: 'text/plain' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    return;
+  }
+  const body = $('#copyBody');
+  if (data instanceof Blob) {
+    $('#copyHint').textContent = 'Saving files is not available in this view. Right-click or long-press the image to save it.';
+    body.innerHTML = ''; const img = document.createElement('img'); img.alt = filename; img.src = URL.createObjectURL(data); body.appendChild(img);
+  } else {
+    $('#copyHint').textContent = 'Saving files is not available in this view. Select the text below and copy it into a file named ' + filename + '.';
+    body.innerHTML = ''; const ta = document.createElement('textarea'); ta.value = data; ta.readOnly = true; ta.style.minHeight = '260px'; body.appendChild(ta);
+  }
+  $('#copyOut').showModal();
+}
+function canvasBlob(cv) { return new Promise(res => cv.toBlob(b => res(b), 'image/png')); }
+async function plotAction(act) {
+  if (!geom || !result) return;
+  const base = slug(displayName());
+  if (act === 'png') {
+    const b = await canvasBlob(plotCv);
+    if (b) offerFile(`${base}_${state.tab}_${aTag(state.alpha)}.png`, b);
+  } else if (act === 'cpcsv') {
+    const sol = geom.sol, rows = ['surface,x,y,Cp' + (result.mode === 'visc' ? ',Cp_inviscid' : '')];
+    for (let i = sol.N - 1; i >= 0; i--) rows.push([i >= sol.iLE ? 'upper' : 'lower', sol.xm[i].toFixed(6), sol.ym[i].toFixed(6), result.cp[i].toFixed(5)].concat(result.mode === 'visc' ? [result.cpInv[i].toFixed(5)] : []).join(','));
+    offerFile(`${base}_cp_${aTag(state.alpha)}.csv`, rows.join('\n') + '\n');
+  } else if (act === 'blcsv') {
+    if (result.mode !== 'visc') { toast('Switch to viscous mode first.'); return; }
+    const rows = ['side,s,x,y,Ue_over_Vinf,Dstar,Theta,H,Cf,N,state'];
+    for (const [nm, side] of [['upper', result.bl.up], ['lower', result.bl.lo]]) for (let m = 0; m < side.s.length; m++) rows.push([nm, side.s[m].toFixed(6), side.x[m].toFixed(6), side.y[m].toFixed(6), side.ue[m].toFixed(5), side.dstar[m].toExponential(4), side.theta[m].toExponential(4), side.H[m].toFixed(4), side.cf[m].toExponential(4), side.amp[m].toFixed(3), ['laminar', 'turbulent', 'separated'][side.state[m]]].join(','));
+    offerFile(`${base}_bl_${aTag(state.alpha)}.csv`, rows.join('\n') + '\n');
+  }
+}
+function savePolars() {
+  if (!state.polars.length) return;
+  const rows = ['polar,alpha,CL,CD,CDf,CDp,CM,Top_Xtr,Bot_Xtr'];
+  const n = (v, d) => v == null || !isFinite(v) ? '' : v.toFixed(d);
+  for (const p of state.polars) for (const q of p.pts) rows.push(['"' + (p.csvLabel || p.label).replace(/"/g, "'") + '"', n(q.alpha, 3), n(q.CL, 4), n(q.CD, 5), n(q.CDf, 5), n(q.CDp, 5), n(q.CM, 4), n(q.xtrU, 4), n(q.xtrL, 4)].join(','));
+  offerFile('foillab_polars.csv', '\uFEFF' + rows.join('\n') + '\n');
+}
+function saveCoords() {
+  if (!geom) return;
+  const X = geom.p.x, Y = geom.p.y, lines = [displayName()];
+  for (let i = 0; i < X.length; i++) lines.push((X[i] >= 0 ? ' ' : '') + X[i].toFixed(6) + '  ' + (Y[i] >= 0 ? ' ' : '') + Y[i].toFixed(6));
+  offerFile(slug(displayName()) + '.txt', lines.join('\n') + '\n');
+}
+async function saveStage() {
+  const b = await canvasBlob(stageCv);
+  if (b) offerFile(slug(displayName()) + '_flow_' + aTag(state.alpha) + '.png', b);
+}
+
+/* ======================= Controls wiring ======================= */
+function setAlpha(a) {
+  a = Math.max(-25, Math.min(30, a));
+  state.alpha = a;
+  const s = $('#sAlpha'); s.value = Math.max(+s.min, Math.min(+s.max, a));
+  $('#alphaBig').innerHTML = fmt(a, 2) + '<small>°</small>';
+  recompute('eval');
+}
+function setMode(visc) {
+  state.viscous = visc;
+  $('#modeInv').setAttribute('aria-pressed', String(!visc));
+  $('#modeVisc').setAttribute('aria-pressed', String(visc));
+  $('#flowHint').textContent = visc ? 'viscous mode is on' : 'used in viscous mode';
+  recompute('eval');
+}
+function syncNacaSliders() {
+  const four = /^\d{4}$/.test(state.code);
+  $('#naca4Sliders').classList.toggle('disabled-zone', !four);
+  if (!four) return;
+  const m = +state.code[0], p = +state.code[1], t = +state.code.slice(2);
+  $('#sCamber').value = m; $('#sPos').value = p || 4; $('#sThick').value = t;
+  $('#oCamber').textContent = m + '% chord';
+  $('#oPos').textContent = (m ? p * 10 : '—') + (m ? '% chord' : '');
+  $('#sPos').disabled = m === 0;
+  $('#oThick').textContent = t + '% chord';
+}
+function codeFromSliders() {
+  const m = +$('#sCamber').value, p = m ? +$('#sPos').value : 0, t = +$('#sThick').value;
+  return String(m) + String(p) + String(t).padStart(2, '0');
+}
+function applyNacaCode(code) {
+  const c = String(code).trim().replace(/^naca\s*/i, '');
+  const test = F.parseNaca(c);
+  if (test.error) { showGeoErr(test.error); return; }
+  state.code = c; state.source = 'naca';
+  $('#nacaCode').value = c;
+  syncNacaSliders();
+  recompute('geom');
+}
+function setSource(src) {
+  $('#srcNaca').setAttribute('aria-pressed', String(src === 'naca'));
+  $('#srcFile').setAttribute('aria-pressed', String(src === 'file'));
+  $('#nacaPane').hidden = src !== 'naca';
+  $('#filePane').hidden = src !== 'file';
+  if (src === 'naca' && state.source !== 'naca') { state.source = 'naca'; recompute('geom'); }
+  if (src === 'file' && state.loaded && state.source !== 'file') { state.source = 'file'; recompute('geom'); }
+}
+function parseRe(txt) {
+  let s = String(txt).trim().toLowerCase().replace(/[,\s_]/g, '');
+  let mult = 1;
+  if (/m$/.test(s)) { mult = 1e6; s = s.slice(0, -1); } else if (/k$/.test(s)) { mult = 1e3; s = s.slice(0, -1); }
+  const v = parseFloat(s) * mult;
+  return isFinite(v) ? v : NaN;
+}
+function selectTab(t) {
+  state.tab = t;
+  $$('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
+  renderPlotTools(); renderPlot();
+}
+function wire() {
+  $('#modeInv').onclick = () => setMode(false);
+  $('#modeVisc').onclick = () => setMode(true);
+  $('#aboutBtn').onclick = () => $('#about').showModal();
+  $$('dialog [data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+  $$('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
+
+  $('#srcNaca').onclick = () => setSource('naca');
+  $('#srcFile').onclick = () => setSource('file');
+  $('#nacaApply').onclick = () => applyNacaCode($('#nacaCode').value);
+  $('#nacaCode').addEventListener('keydown', e => { if (e.key === 'Enter') applyNacaCode($('#nacaCode').value); });
+  $('#nacaCode').addEventListener('change', () => applyNacaCode($('#nacaCode').value));
+  ['#sCamber', '#sPos', '#sThick'].forEach(id => $(id).addEventListener('input', () => {
+    const c = codeFromSliders(); state.code = c; state.source = 'naca'; $('#nacaCode').value = c; syncNacaSliders(); recompute('geom');
+  }));
+  $('#datApply').onclick = () => {
+    const r = F.parseDat($('#datText').value);
+    if (r.error) { showGeoErr(r.error); return; }
+    state.loaded = r; state.loadedName = r.name; state.source = 'file';
+    recompute('geom');
+    if (geom) toast('Loaded ' + r.name + (r.teGap > 1e-4 ? ' (trailing-edge gap closed)' : ''));
+  };
+  $('#datFile').addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0]; if (!file) return;
+    const rd = new FileReader();
+    rd.onload = () => { $('#datText').value = String(rd.result); state.loadedFile = file.name; $('#datApply').click(); };
+    rd.readAsText(file); e.target.value = '';
+  });
+  $('#sPanels').addEventListener('input', () => { state.nPanels = +$('#sPanels').value; $('#oPanels').textContent = state.nPanels; recompute('geom'); });
+  $('#saveCoords').onclick = saveCoords;
+
+  $('#flapOn').addEventListener('change', () => { state.flap.on = $('#flapOn').checked; $('#flapZone').classList.toggle('disabled-zone', !state.flap.on); recompute('geom'); });
+  $('#sHinge').addEventListener('input', () => { state.flap.x = +$('#sHinge').value; $('#oHinge').textContent = Math.round(state.flap.x * 100) + '% chord'; recompute('geom'); });
+  $('#sDefl').addEventListener('input', () => { state.flap.deg = +$('#sDefl').value; $('#oDefl').textContent = fmt(state.flap.deg, 0) + '°'; recompute('geom'); });
+
+  $('#inRe').addEventListener('change', () => {
+    const v = parseRe($('#inRe').value);
+    if (!(v >= 1e4 && v <= 1e9)) { $('#inRe').value = Math.round(state.Re).toLocaleString('en-US'); toast('Reynolds number must be between 10,000 and 1,000,000,000.'); return; }
+    state.Re = v; $('#inRe').value = Math.round(v).toLocaleString('en-US'); recompute('eval');
+  });
+  $('#inNcrit').addEventListener('change', () => { const v = parseFloat($('#inNcrit').value); if (v >= 0.5 && v <= 16) { state.Ncrit = v; recompute('eval'); } else $('#inNcrit').value = state.Ncrit; });
+  const trip = (id, key) => $(id).addEventListener('change', () => { const v = parseFloat($(id).value); if (v > 0 && v <= 1) { state[key] = v; recompute('eval'); } else $(id).value = state[key]; });
+  trip('#inXtrU', 'xtrU'); trip('#inXtrL', 'xtrL');
+
+  $('#findCL').onclick = findAlphaForCL;
+  $('#inCL').addEventListener('keydown', e => { if (e.key === 'Enter') findAlphaForCL(); });
+  $('#runSweep').onclick = runSweep;
+  $('#savePolars').onclick = savePolars;
+  $('#clearPolars').onclick = () => { state.polars = []; renderPolarList(); renderPlot(); };
+
+  $('#sAlpha').addEventListener('input', () => setAlpha(+$('#sAlpha').value));
+  $('#aDown').onclick = () => setAlpha(Math.round((state.alpha - 0.5) * 4) / 4);
+  $('#aUp').onclick = () => setAlpha(Math.round((state.alpha + 0.5) * 4) / 4);
+
+  $$('[data-ov]').forEach(b => b.onclick = () => {
+    const k = b.dataset.ov; state.ov[k] = !state.ov[k]; b.setAttribute('aria-pressed', String(state.ov[k]));
+    if (k === 'particles' || k === 'streamlines') { computeStream(); requestStream(); }
+    renderStatic(); ensureAnim();
+  });
+  const head = $('.stage-head');
+  const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'btn small'; sb.textContent = 'Save image'; sb.style.marginLeft = 'auto'; sb.onclick = saveStage;
+  head.appendChild(sb);
+
+  $$('[data-tab]').forEach(b => b.onclick = () => selectTab(b.dataset.tab));
+  $('.tabs').addEventListener('keydown', e => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const tabs = $$('[data-tab]'), i = tabs.findIndex(b => b.dataset.tab === state.tab);
+    const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]; selectTab(n.dataset.tab); n.focus();
+  });
+
+  // view controls
+  const zoom = (k) => { view.span = Math.max(0.12, Math.min(4.5, view.span * k)); renderStatic(); requestStream(); };
+  $('#zIn').onclick = () => zoom(1 / 1.5);
+  $('#zOut').onclick = () => zoom(1.5);
+  $('#zReset').onclick = () => { view.cx = 0.5; view.cy = 0; view.span = 2.15; renderStatic(); requestStream(); };
+  let drag = null;
+  stageCv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, cx: view.cx, cy: view.cy }; stageCv.setPointerCapture(e.pointerId); stageCv.classList.add('dragging'); });
+  stageCv.addEventListener('pointermove', e => {
+    if (!drag) return; const s = stageDims.w / view.span;
+    view.cx = drag.cx - (e.clientX - drag.x) / s; view.cy = drag.cy + (e.clientY - drag.y) / s;
+    renderStatic(); requestStream();
+  });
+  const end = () => { drag = null; stageCv.classList.remove('dragging'); };
+  stageCv.addEventListener('pointerup', end); stageCv.addEventListener('pointercancel', end);
+
+  // resize, visibility, theme
+  let rT = 0;
+  const ro = new ResizeObserver(() => { clearTimeout(rT); rT = setTimeout(() => { renderStatic(); renderPlotTools(); renderPlot(); streamKey = ''; requestStream(); }, 60); });
+  ro.observe(stageCv); ro.observe(plotCv);
+  if ('IntersectionObserver' in window) new IntersectionObserver(es => { stageVisible = es[0].isIntersecting; ensureAnim(); }).observe(stageCv);
+  document.addEventListener('visibilitychange', ensureAnim);
+  const retheme = () => { readTokens(); renderPolarList(); renderStatic(); renderPlot(); };
+  if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme);
+  new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+}
+
+/* ======================= Boot ======================= */
+function boot() {
+  readTokens();
+  $$('[data-ov]').forEach(b => b.setAttribute('aria-pressed', String(state.ov[b.dataset.ov])));
+  wire();
+  syncNacaSliders();
+  renderPolarList();
+  renderPlotTools();
+  recompute('geom');
+  computeStream();
+  ensureAnim();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { renderStatic(); renderPlot(); });
+  window.FoilLab = { state, setAlpha, setMode, applyNacaCode, selectTab, runSweep, runShapeStudy, get result() { return result; }, get geom() { return geom; } };
+}
+boot();
+})();
+
+</script>
+</body>
+</html>
